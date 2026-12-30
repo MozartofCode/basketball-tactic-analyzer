@@ -1,0 +1,38 @@
+[project]
+name = "tactics"
+version = "0.1.0"
+description = "Turns basketball broadcast footage into a playbook of recognized plays"
+readme = "README.md"
+license = "AGPL-3.0-or-later"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "opencv-python>=5.1.0.95",
+    "python-dotenv>=1.2.5",
+    "rfdetr[train]>=1.14.3",
+    "roboflow>=1.10.0",
+    "scenedetect>=0.7.4",
+    "scikit-learn>=1.10.0",
+    "supervision>=0.34.4",
+    "trackers>=2.7.2",
+    "transformers>=5.27.1",
+    "ultralytics>=8.4.268",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/tactics"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+]

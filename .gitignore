@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.env
+.DS_Store
+# footage, datasets and weights are never committed
+data/
+models/
+runs/
+outputs/
+*.pt
+*.pth
+*.mp4
+*.mov
+*.7z
+*.parquet
