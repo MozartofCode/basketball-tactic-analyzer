@@ -103,6 +103,28 @@ def fit_court(
     return CourtFit(to_image, seen[good])
 
 
+def drop_jumps(
+    fits: list[CourtFit | None], shots: np.ndarray, size: tuple[int, int], limit_ft: float = 8.0
+) -> list[CourtFit | None]:
+    """Remove fits that disagree with the frames around them, since a camera cannot teleport."""
+    width, height = size
+    spots = np.array([[0.3, 0.55], [0.5, 0.65], [0.7, 0.55]]) * [width, height]
+    where = np.full((len(fits), len(spots), 2), np.nan)
+    for t, fit in enumerate(fits):
+        if fit is not None:
+            where[t] = project(fit.image_to_court, spots)
+    kept = list(fits)
+    for t, fit in enumerate(fits):
+        if fit is None:
+            continue
+        lo, hi = max(0, t - 7), t + 8
+        near = where[lo:hi][(shots[lo:hi] == shots[t]) & np.isfinite(where[lo:hi, 0, 0])]
+        gap = np.linalg.norm(np.median(near, axis=0) - where[t], axis=1)
+        if len(near) >= 4 and np.median(gap) > limit_ft:
+            kept[t] = None
+    return kept
+
+
 def smooth_fits(
     fits: list[CourtFit | None], shots: np.ndarray, radius: int = 4
 ) -> list[CourtFit | None]:

@@ -11,7 +11,14 @@ import cv2
 import numpy as np
 from trackers import ByteTrackTracker
 
-from tactics.perception.court import CourtFit, fit_court, on_court, project, smooth_fits
+from tactics.perception.court import (
+    CourtFit,
+    drop_jumps,
+    fit_court,
+    on_court,
+    project,
+    smooth_fits,
+)
 from tactics.perception.shots import find_cuts, shot_ids
 from tactics.perception.teams import assign_teams, jersey_crop
 from tactics.perception.track import Tracklet, ball_handler, relink, resample, steady_handler
@@ -111,10 +118,11 @@ def analyze(
     tracker, id_offset, highest = new_tracker(), 0, -1
     observations: list[Observation] = []
     raw_fits: list[CourtFit | None] = []
-    crops, crop_ids, last_crop = [], [], {}
+    crops, crop_ids, last_crop, size = [], [], {}, (1, 1)
 
     for numbers, frames in read_batches(video, stride, batch):
         rgb = [cv2.cvtColor(f, cv2.COLOR_BGR2RGB) for f in frames]
+        size = (frames[0].shape[1], frames[0].shape[0])
         with timed("objects"):
             found = objects(rgb)
         with timed("court"):
@@ -157,7 +165,7 @@ def analyze(
             progress(min(1.0, numbers[-1] / max(count, 1)))
 
     shots = np.array([o.shot for o in observations])
-    fits = smooth_fits(raw_fits, shots)
+    fits = smooth_fits(drop_jumps(raw_fits, shots, size), shots)
     if not any(fits):
         raise VideoError(
             "No basketball court was found. Use footage from the main sideline broadcast camera."

@@ -2,7 +2,16 @@ import cv2
 import numpy as np
 import pytest
 
-from tactics.perception.court import LANDMARKS, fit_court, on_court, project, smooth_fits
+from tactics.perception.court import (
+    LANDMARKS,
+    MIRROR,
+    CourtFit,
+    drop_jumps,
+    fit_court,
+    on_court,
+    project,
+    smooth_fits,
+)
 from tests.helpers import camera
 
 
@@ -63,6 +72,17 @@ def test_smoothing_reduces_error_while_panning_and_fills_gaps():
     # a gap at a camera cut must stay empty
     cut = np.array([0] * 11 + [1] * 9)
     assert smooth_fits(fits, cut)[10] is None
+
+
+def test_a_fit_on_the_wrong_end_is_dropped():
+    fits = [fit_court(*observe(camera(pan=20 + 0.4 * t))) for t in range(15)]
+    fits[7] = CourtFit(camera(pan=75), fits[7].visible)
+    kept = drop_jumps(fits, np.zeros(15, int), (1280, 720))
+    assert [t for t, f in enumerate(kept) if f is None] == [7]
+
+
+def test_mirror_order():
+    assert np.allclose(LANDMARKS[MIRROR], np.column_stack([94 - LANDMARKS[:, 0], LANDMARKS[:, 1]]))
 
 
 def test_on_court():
