@@ -17,29 +17,34 @@ def train_players(epochs: int, batch: int):
     shutil.copy(out / "checkpoint_best_total.pth", MODELS / "players.pth")
 
 
-def train_court(epochs: int, batch: int):
+def train_court(epochs: int, batch: int, start: Path):
     from ultralytics import YOLO
 
     from tactics.perception.detect import device
 
-    model = YOLO(str(MODELS / "yolo11s-pose.pt"))
+    model = YOLO(str(start))
     # Mosaics would break the court's geometry. Mirroring is safe because flip_idx is set.
+    # At the default weight the model never learns which landmarks are visible, and then it cannot
+    # tell the two ends of the court apart.
     model.train(
         data=str((DATA / "court/data.yaml").resolve()), epochs=epochs, batch=batch, imgsz=640,
-        device=device(), mosaic=0.0, project=str(Path("runs").resolve()), name="court",
+        device=device(), mosaic=0.0, kobj=10.0, project=str(Path("runs").resolve()), name="court",
         exist_ok=True,
     )
-    shutil.copy(Path(model.trainer.best), MODELS / "court.pt")
+    # Ultralytics picks its best epoch without looking at visibility, so keep the last one.
+    shutil.copy(Path(model.trainer.last), MODELS / "court.pt")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("model", choices=["players", "court"])
     parser.add_argument("--epochs", type=int)
+    parser.add_argument("--start", type=Path, default=MODELS / "yolo11s-pose.pt",
+                        help="court weights to continue from")
     parser.add_argument("--batch", type=int, default=8)
     args = parser.parse_args()
     MODELS.mkdir(exist_ok=True)
     if args.model == "players":
         train_players(args.epochs or 20, args.batch)
     else:
-        train_court(args.epochs or 100, args.batch)
+        train_court(args.epochs or 60, args.batch, args.start)
