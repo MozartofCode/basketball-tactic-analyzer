@@ -25,7 +25,8 @@ button { cursor: pointer; }
 
 nav { display: flex; justify-content: space-between; padding: 1rem clamp(1rem, 3vw, 2.5rem); }
 nav a { text-decoration: none; }
-nav a:first-child { font: 800 1.5rem/1.2 var(--title); }
+nav > a { font: 800 1.5rem/1.2 var(--title); }
+nav span { display: flex; gap: 1.5rem; }
 nav a:hover { text-decoration: underline; }
 
 .primary {
@@ -33,6 +34,7 @@ nav a:hover { text-decoration: underline; }
   background: var(--green); color: #fff; font-weight: 650; text-decoration: none;
 }
 .primary:hover { background: #0f6139; }
+.primary:disabled { opacity: 0.4; cursor: default; }
 .quiet { padding: 0.25rem 0.4rem; border: 0; background: none; color: var(--faint); text-decoration: underline; text-underline-offset: 3px; }
 .quiet:hover { color: var(--ink); }
 .error { color: #a31919; font-weight: 600; }
@@ -64,9 +66,9 @@ nav a:hover { text-decoration: underline; }
 .progress > div > div { height: 100%; background: var(--green); transition: width 0.4s linear; }
 
 .games li { display: flex; align-items: center; gap: 1rem; border-top: 1px solid var(--line); }
-.games a { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; padding: 0.9rem 0; text-decoration: none; }
+.games a, .row { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; padding: 0.9rem 0; text-decoration: none; }
 .games strong { overflow-wrap: anywhere; }
-.games a:hover strong { text-decoration: underline; }
+.games a:hover strong, .link:hover strong { text-decoration: underline; }
 .games span { color: var(--faint); }
 
 .playbook {
@@ -115,6 +117,46 @@ video { display: block; width: 100%; aspect-ratio: 16 / 9; background: #000; bor
 .route-1 { stroke: #a01f8b; } /* the second role is purple in the clips too */
 .route circle { fill: var(--sheet); }
 .route .mark { stroke-width: 1; }
+
+.link { border: 0; background: none; text-align: left; padding-inline: 0; }
+.games b { font-weight: 700; }
+details { margin-top: 2rem; }
+summary { cursor: pointer; font-weight: 650; }
+details p { margin: 0.75rem 0; }
+.report { display: grid; gap: 1.25rem; margin-bottom: 1.5rem; }
+.report p { max-width: 42rem; }
+.report .lead { margin-bottom: 0; }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; background: var(--sheet); font-variant-numeric: tabular-nums; }
+th, td { padding: 0.6rem 0.9rem; text-align: right; border-bottom: 1px solid var(--line); }
+th:first-child { text-align: left; }
+tbody th { font-weight: 650; }
+
+.marking { display: grid; gap: 2rem; }
+.marking .primary { justify-self: start; }
+.marking h2 + p { margin-bottom: 0.75rem; }
+.marking h2 { margin-bottom: 0.75rem; font-size: 1.75rem; }
+.marking .games { margin-bottom: 1.25rem; }
+.sides { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; }
+.sides button, .marks button, .speeds button { background: var(--sheet); border: 2px solid transparent; border-radius: 6px; text-align: left; }
+.sides button:hover, .marks button:hover, .speeds button:hover { border-color: var(--line); }
+.sides button[aria-pressed="true"], .marks button[aria-pressed="true"], .speeds button[aria-pressed="true"] { border-color: var(--ink); }
+.sides button { display: flex; align-items: center; gap: 0.6rem; padding: 0.4rem; font: 800 1.5rem/1 var(--title); }
+.sides img { width: 2.25rem; height: 2.75rem; object-fit: cover; border: 3px solid; border-radius: 4px; }
+.marks { display: grid; gap: 0.4rem; }
+.marks button { width: 100%; display: grid; grid-template-columns: 1.75rem 1fr; gap: 0 0.6rem; align-items: center; padding: 0.5rem 0.7rem; }
+.marks span { grid-column: 2; color: var(--faint); font-size: 0.9375rem; line-height: 1.35; }
+kbd { display: inline-block; min-width: 1.6rem; padding: 0 0.35rem; border: 1px solid var(--faint); border-radius: 4px; background: var(--sheet); font: inherit; font-size: 0.9375rem; text-align: center; }
+.keys { color: var(--faint); line-height: 1.9; }
+.keys kbd:not(:first-child) { margin-left: 0.6rem; }
+.keys kbd + kbd { margin-left: 0; }
+.check { display: flex; align-items: baseline; gap: 0.5rem; margin-top: 0.9rem; }
+.check input { width: auto; }
+.status { min-height: 1.5em; margin-top: 0.6rem; font-weight: 600; }
+.speeds { display: flex; gap: 0.4rem; margin: 0.75rem 0; }
+.speeds button { padding: 0.3rem 0.75rem; }
+.timeline { margin-top: 0.9rem; }
+.lane i { position: absolute; inset-block: -3px; width: 2px; background: var(--ink); }
 
 @media (max-width: 58rem) {
   .playbook { grid-template-columns: minmax(0, 1fr); }

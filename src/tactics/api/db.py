@@ -14,12 +14,19 @@ CREATE TABLE IF NOT EXISTS games (
     status TEXT NOT NULL DEFAULT 'queued',  -- queued, running, done or failed
     stage TEXT NOT NULL DEFAULT '', progress REAL NOT NULL DEFAULT 0, error TEXT,
     team_a TEXT NOT NULL DEFAULT 'Team 1', team_b TEXT NOT NULL DEFAULT 'Team 2',
-    created REAL NOT NULL
+    created REAL NOT NULL,
+    test INTEGER NOT NULL DEFAULT 0,  -- part of the accuracy test
+    labeled INTEGER NOT NULL DEFAULT 0  -- a person has marked every play; labels are now fixed
 );
 CREATE TABLE IF NOT EXISTS plays (
     id INTEGER PRIMARY KEY, game TEXT NOT NULL REFERENCES games(id) ON DELETE CASCADE,
     play TEXT NOT NULL, team INTEGER NOT NULL, start REAL NOT NULL, end REAL NOT NULL,
     confidence REAL NOT NULL, diagram TEXT NOT NULL, clip TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS labels (
+    id INTEGER PRIMARY KEY, game TEXT NOT NULL REFERENCES games(id) ON DELETE CASCADE,
+    play TEXT NOT NULL, team INTEGER NOT NULL, start REAL NOT NULL, end REAL NOT NULL,
+    unsure INTEGER NOT NULL
 );
 """
 
@@ -31,6 +38,10 @@ class Store:
         with self._open() as db:
             db.execute("PRAGMA journal_mode = WAL")  # the server reads while the worker writes
             db.executescript(SCHEMA)
+            known = {row["name"] for row in db.execute("PRAGMA table_info(games)")}
+            for column in ("test", "labeled"):  # databases made before the accuracy test
+                if column not in known:
+                    db.execute(f"ALTER TABLE games ADD COLUMN {column} INTEGER NOT NULL DEFAULT 0")
 
     @contextmanager
     def _open(self) -> Iterator[sqlite3.Connection]:
@@ -50,18 +61,22 @@ class Store:
     def folder(self, game: str) -> Path:
         return self.home / game
 
-    def add(self, game: str, name: str, source: str, seconds: float) -> None:
+    def add(
+        self, game: str, name: str, source: str, seconds: float, test: bool = False
+    ) -> None:
         with self._open() as db:
             db.execute(
-                "INSERT INTO games (id, name, source, seconds, created) VALUES (?, ?, ?, ?, ?)",
-                (game, name, source, seconds, time.time()),
+                "INSERT INTO games (id, name, source, seconds, created, test)"
+                " VALUES (?, ?, ?, ?, ?, ?)",
+                (game, name, source, seconds, time.time(), test),
             )
 
-    def games(self) -> list[dict]:
+    def games(self, test: bool = False) -> list[dict]:
         with self._open() as db:
             rows = db.execute(
                 "SELECT g.*, (SELECT COUNT(*) FROM plays WHERE game = g.id) AS play_count"
-                " FROM games g ORDER BY created DESC"
+                " FROM games g WHERE test = ? ORDER BY created DESC",
+                (test,),
             )
             return [dict(r) for r in rows]
 
@@ -72,7 +87,27 @@ class Store:
                 return None
             plays = db.execute("SELECT * FROM plays WHERE game = ? ORDER BY start", (game,))
             found = [{**dict(p), "diagram": json.loads(p["diagram"])} for p in plays]
-            return {**dict(row), "plays": found}
+            labels = db.execute("SELECT * FROM labels WHERE game = ? ORDER BY start", (game,))
+            return {**dict(row), "plays": found, "labels": [dict(r) for r in labels]}
+
+    def add_label(self, game: str, play: str, team: int, start: float, end: float, unsure: bool):
+        """None when the labels are already fixed or the video is not in the accuracy test."""
+        with self._open() as db:
+            done = db.execute(
+                "INSERT INTO labels (game, play, team, start, end, unsure)"
+                " SELECT id, ?, ?, ?, ?, ? FROM games WHERE id = ? AND test AND NOT labeled",
+                (play, team, start, end, unsure, game),
+            )
+            return done.lastrowid if done.rowcount == 1 else None
+
+    def delete_label(self, label: int) -> bool:
+        with self._open() as db:
+            done = db.execute(
+                "DELETE FROM labels WHERE id = ?"
+                " AND game IN (SELECT id FROM games WHERE NOT labeled)",
+                (label,),
+            )
+            return done.rowcount == 1
 
     def play(self, play: int) -> dict | None:
         with self._open() as db:
@@ -95,7 +130,7 @@ class Store:
         with self._open() as db:
             row = db.execute(
                 "UPDATE games SET status = 'running' WHERE id ="
-                " (SELECT id FROM games WHERE status = 'queued' ORDER BY created LIMIT 1)"
+                " (SELECT id FROM games WHERE status = 'queued' ORDER BY test, created LIMIT 1)"
                 " RETURNING *"
             ).fetchall()
             return dict(row[0]) if row else None

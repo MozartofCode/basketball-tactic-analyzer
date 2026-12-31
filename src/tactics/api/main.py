@@ -5,6 +5,7 @@ import contextlib
 import multiprocessing
 import shutil
 from pathlib import Path
+from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
@@ -16,6 +17,8 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from tactics.api import worker
 from tactics.api.db import Store
 from tactics.perception.pipeline import VideoError, video_info
+from tactics.plays.accuracy import review, summary
+from tactics.plays.rules import PLAYS
 
 TYPES = {".mp4", ".mov", ".m4v", ".mkv", ".webm"}
 MAX_BYTES, MAX_MINUTES = 3 * 1024**3, 15
@@ -26,6 +29,14 @@ class Changes(BaseModel):
     name: str | None = Field(None, min_length=1, max_length=120)
     team_a: str | None = Field(None, min_length=1, max_length=40)
     team_b: str | None = Field(None, min_length=1, max_length=40)
+
+
+class Label(BaseModel):
+    play: Literal[*PLAYS]
+    team: Literal[0, 1]
+    start: float = Field(ge=0, allow_inf_nan=False)
+    end: float = Field(allow_inf_nan=False)
+    unsure: bool = False
 
 
 def create_app(home: Path = Path("data/games"), start_worker: bool = True) -> FastAPI:
@@ -50,6 +61,10 @@ def create_app(home: Path = Path("data/games"), start_worker: bool = True) -> Fa
         found = store.game(game)
         if found is None:
             raise HTTPException(404, "This video no longer exists.")
+        if found["test"] and not found["labeled"]:
+            found["plays"] = []  # seeing the model's answer would influence the labels
+        elif found["labeled"]:
+            found["review"] = review(found["plays"], found["labels"])
         return found
 
     @app.get("/api/games")
@@ -57,7 +72,7 @@ def create_app(home: Path = Path("data/games"), start_worker: bool = True) -> Fa
         return store.games()
 
     @app.post("/api/games", status_code=201)
-    async def upload(request: Request, name: str):
+    async def upload(request: Request, name: str, test: bool = False):
         # Other websites cannot send this content type here without the browser asking first.
         if request.headers.get("content-type") != "application/octet-stream":
             raise HTTPException(415, "Send the video as application/octet-stream.")
@@ -87,7 +102,7 @@ def create_app(home: Path = Path("data/games"), start_worker: bool = True) -> Fa
                 raise HTTPException(
                     400, f"This video is over {MAX_MINUTES} minutes. Trim it and try again."
                 )
-            store.add(game, Path(name).stem[:120] or "Untitled", source.name, seconds)
+            store.add(game, Path(name).stem[:120] or "Untitled", source.name, seconds, test)
         except BaseException:  # includes a closed browser tab
             shutil.rmtree(folder, ignore_errors=True)
             raise
@@ -113,6 +128,43 @@ def create_app(home: Path = Path("data/games"), start_worker: bool = True) -> Fa
         store.delete(game)
         if not running:  # otherwise the worker notices and cleans up
             shutil.rmtree(store.folder(game), ignore_errors=True)
+
+    @app.get("/api/games/{game}/video")
+    def video(game: str):
+        folder, source = store.folder(game), find(game)["source"]
+        watch = folder / "watch.mp4"
+        return FileResponse(watch if watch.exists() else folder / source)
+
+    @app.post("/api/games/{game}/labels", status_code=201)
+    def add_label(game: str, label: Label):
+        seconds = find(game)["seconds"]
+        if not label.start < label.end or label.start > seconds:
+            raise HTTPException(400, "The end of a play must come after its start.")
+        if store.add_label(game, **label.model_dump()) is None:
+            raise HTTPException(409, "The labels for this video are already finished.")
+        return find(game)["labels"]
+
+    @app.delete("/api/labels/{label}", status_code=204)
+    def delete_label(label: int):
+        if not store.delete_label(label):
+            raise HTTPException(409, "This label can't be removed any more.")
+
+    @app.post("/api/games/{game}/labeled")
+    def finish_labels(game: str):
+        found = find(game)
+        if not found["test"] or found["status"] != "done":
+            raise HTTPException(409, "This video isn't ready to be scored.")
+        store.update(game, labeled=1)
+        return find(game)
+
+    @app.get("/api/accuracy")
+    def accuracy():
+        games = store.games(test=True)
+        reviews = [find(g["id"])["review"] for g in games if g["labeled"]]
+        for g in games:
+            if not g["labeled"]:
+                del g["play_count"]
+        return {"games": games, "result": summary(reviews) if reviews else None}
 
     @app.get("/api/games/{game}/jersey/{team}")
     def jersey(game: str, team: int):

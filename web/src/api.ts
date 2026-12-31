@@ -15,6 +15,36 @@ export type Play = {
   diagram: Path[];
 };
 
+export type Label = {
+  id: number;
+  play: string;
+  team: 0 | 1;
+  start: number;
+  end: number;
+  unsure: number;
+};
+
+export type Verdict = {
+  play: string;
+  team: 0 | 1;
+  start: number;
+  end: number;
+  verdict: "found" | "missed" | "false" | "unsure";
+  team_right?: boolean;
+};
+
+export type Result = {
+  videos: number;
+  plays: number;
+  recall: number | null;
+  recall_range: [number, number] | null;
+  precision: number | null;
+  precision_range: [number, number] | null;
+  average_f1: number | null;
+  team_right: number | null;
+  table: { play: string; found: number; false: number; missed: number; f1: number | null }[];
+};
+
 export type Game = {
   id: string;
   name: string;
@@ -27,6 +57,10 @@ export type Game = {
   team_b: string;
   play_count?: number;
   plays?: Play[];
+  labels?: Label[];
+  review?: Verdict[];
+  test: number;
+  labeled: number;
 };
 
 const OFFLINE = "The app's server isn't responding. Check that it is still running in the terminal.";
@@ -54,6 +88,15 @@ function problem(body: string, status: number): string {
 
 export const listGames = () => call<Game[]>("/games");
 export const getGame = (id: string) => call<Game>(`/games/${id}`);
+export const getAccuracy = () => call<{ games: Game[]; result: Result | null }>("/accuracy");
+export const finishLabels = (id: string) => call<Game>(`/games/${id}/labeled`, { method: "POST" });
+export const deleteLabel = (id: number) => call<void>(`/labels/${id}`, { method: "DELETE" });
+export const addLabel = (game: string, label: Omit<Label, "id" | "unsure"> & { unsure: boolean }) =>
+  call<Label[]>(`/games/${game}/labels`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(label),
+  });
 export const deleteGame = (id: string) => call<void>(`/games/${id}`, { method: "DELETE" });
 export const changeGame = (id: string, changes: Partial<Game>) =>
   call<Game>(`/games/${id}`, {
@@ -63,7 +106,7 @@ export const changeGame = (id: string, changes: Partial<Game>) =>
   });
 
 /** fetch cannot report upload progress, so this uses XMLHttpRequest. */
-export function uploadVideo(file: File, onProgress: (share: number) => void) {
+export function uploadVideo(file: File, test: boolean, onProgress: (share: number) => void) {
   const request = new XMLHttpRequest();
   const done = new Promise<Game>((resolve, reject) => {
     request.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
@@ -73,7 +116,7 @@ export function uploadVideo(file: File, onProgress: (share: number) => void) {
         : reject(new Error(problem(request.responseText, request.status)));
     request.onerror = () => reject(new Error(OFFLINE));
     request.onabort = () => reject(new DOMException("Cancelled", "AbortError"));
-    request.open("POST", `/api/games?name=${encodeURIComponent(file.name)}`);
+    request.open("POST", `/api/games?name=${encodeURIComponent(file.name)}&test=${test}`);
     request.setRequestHeader("Content-Type", "application/octet-stream");
     request.send(file);
   });

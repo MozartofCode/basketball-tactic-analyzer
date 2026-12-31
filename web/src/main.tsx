@@ -2,8 +2,10 @@ import "@fontsource-variable/sofia-sans";
 import "@fontsource-variable/sofia-sans-extra-condensed";
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { Accuracy } from "./Accuracy";
 import { GamePage } from "./GamePage";
 import { Home } from "./Home";
+import { LabelPage } from "./LabelPage";
 import "./style.css";
 
 const current = () => location.hash.replace(/^#\/?/, "");
@@ -22,11 +24,21 @@ function App() {
     <>
       <nav>
         <a href="#/">Tactic Analyzer</a>
-        {id && <a href="#/">All videos</a>}
+        <span>
+          <a href="#/">Videos</a>
+          <a href="#/accuracy">Accuracy</a>
+        </span>
       </nav>
-      {id ? <GamePage key={id} id={id} /> : <Home />}
+      <Page key={id} id={id} />
     </>
   );
+}
+
+function Page({ id }: { id: string }) {
+  if (!id) return <Home />;
+  if (id === "accuracy") return <Accuracy />;
+  if (id.startsWith("label/")) return <LabelPage id={id.slice("label/".length)} />;
+  return <GamePage id={id} />;
 }
 
 createRoot(document.getElementById("root")!).render(

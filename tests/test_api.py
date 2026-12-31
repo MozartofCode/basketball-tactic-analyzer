@@ -22,9 +22,9 @@ def client(tmp_path):
         yield client
 
 
-def upload(client, path, name="Lakers at Celtics.mp4"):
+def upload(client, path, name="Lakers at Celtics.mp4", test=False):
     return client.post(
-        "/api/games", params={"name": name}, content=path.read_bytes(), headers=BINARY
+        "/api/games", params={"name": name, "test": test}, content=path.read_bytes(), headers=BINARY
     )
 
 
@@ -117,3 +117,56 @@ def test_jobs_run_in_order_and_survive_a_restart(tmp_path):
     assert store.claim()["id"] == "a"
     store.change_running("queued")
     assert [store.claim()["id"], store.claim()["id"], store.claim()] == ["a", "b", None]
+
+
+def test_labels_are_made_blind_then_fixed(client, video, monkeypatch):  # noqa: F811
+    monkeypatch.setattr("tactics.plays.possessions.MIN_SECONDS_VIDEO", 2.0)
+    game = upload(client, video, test=True).json()["id"]
+    assert client.post(f"/api/games/{game}/labeled").status_code == 409  # not analyzed yet
+    worker.process(client.store, client.store.claim(), models())
+    assert client.get("/api/games").json() == []  # kept apart from ordinary videos
+    hidden = client.get(f"/api/games/{game}").json()
+    assert hidden["plays"] == [] and "review" not in hidden
+    waiting = client.get("/api/accuracy").json()
+    assert waiting["result"] is None and "play_count" not in waiting["games"][0]
+    assert client.get(f"/api/games/{game}/video").status_code == 200
+    assert client.store.folder(game).joinpath("watch.mp4").exists()  # source is not H.264
+
+    (real,) = client.store.game(game)["plays"]
+    label = {"play": "isolation", "team": real["team"], "start": real["start"], "end": real["end"]}
+    url = f"/api/games/{game}/labels"
+    assert client.post(url, json={**label, "play": "dunk"}).status_code == 422
+    assert client.post(url, json={**label, "end": 0}).status_code == 400
+    client.post(url, json=label)
+    extra = client.post(url, json={**label, "play": "handoff"}).json()
+    assert len(extra) == 2
+    wrong = next(x["id"] for x in extra if x["play"] == "handoff")
+    assert client.delete(f"/api/labels/{wrong}").status_code == 204
+
+    done = client.post(f"/api/games/{game}/labeled").json()
+    assert [r["verdict"] for r in done["review"]] == ["found"]
+    assert len(done["plays"]) == 1
+    assert client.post(url, json=label).status_code == 409
+    assert client.delete(f"/api/labels/{done['labels'][0]['id']}").status_code == 409
+    result = client.get("/api/accuracy").json()["result"]
+    assert (result["plays"], result["recall"], result["precision"]) == (1, 1, 1)
+
+
+def test_ordinary_videos_cannot_be_labeled(client, video):  # noqa: F811
+    game = upload(client, video).json()["id"]
+    label = {"play": "handoff", "team": 0, "start": 1, "end": 2}
+    assert client.post(f"/api/games/{game}/labels", json=label).status_code == 409
+
+
+def test_older_databases_are_upgraded(tmp_path):
+    import sqlite3
+
+    db = sqlite3.connect(tmp_path / "app.db")
+    db.execute(
+        "CREATE TABLE games (id TEXT PRIMARY KEY, name TEXT, source TEXT, seconds REAL,"
+        " status TEXT DEFAULT 'queued', stage TEXT, progress REAL, error TEXT, team_a TEXT,"
+        " team_b TEXT, created REAL)"
+    )
+    db.execute("INSERT INTO games (id, name, created) VALUES ('old', 'Old game', 1)")
+    db.commit()
+    assert [g["name"] for g in Store(tmp_path).games()] == ["Old game"]

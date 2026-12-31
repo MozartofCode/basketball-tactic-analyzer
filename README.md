@@ -20,8 +20,8 @@ Each play clip shows:
 In the web app you upload a video, see each team's plays drawn as X's-and-O's diagrams from the
 players' real movement, and click one to watch its clip.
 
-**Status:** the web app runs on your own computer. Accuracy on real broadcasts has not been measured
-against human labels.
+**Status:** the web app runs on your own computer. It includes a page for measuring accuracy on real
+broadcasts, but nobody has finished labeling the test videos yet, so there is no result to report.
 
 ## How it works
 
@@ -73,6 +73,23 @@ highlighted clips, the raw results and a side-by-side check video to `outputs/`.
 
 `uv run pytest` runs the tests. `scripts/evaluate_detectors.py court|players` scores the detectors
 and `scripts/benchmark.py` measures speed.
+
+## Measuring accuracy on real broadcasts
+
+The Accuracy page compares the app with a person watching the same videos:
+
+1. Mark every play you see, with the keyboard or the mouse. The app's answers stay hidden.
+2. Finish the video. Its labels can no longer be changed, and the app's plays appear next to yours.
+3. The page adds up all finished videos: how many real plays were found, how many reported plays
+   were right, whether the team was right, and an F1 score for each play.
+
+A reported play counts as right when the kind of play matches and the times overlap by at least
+half, the same rule as in the tests below. Plays you mark as "not sure" count neither way. With
+five or more videos it also shows a likely range, found by resampling whole videos.
+
+`uv run python scripts/download_datasets.py --clips` and then
+`uv run python scripts/add_test_videos.py` add games that were not used while building the
+pipeline. Add `--games N` for more.
 
 ## Results
 

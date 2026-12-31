@@ -34,7 +34,7 @@ export function Home() {
         Add broadcast footage from the main sideline camera. You get every pick and roll, handoff,
         isolation, post-up and off-ball screen the app recognizes, each with its own clip.
       </p>
-      <Upload />
+      <Upload onDone={(game) => (location.hash = `#/${game.id}`)} />
       {error && <p className="error" role="alert">{error}</p>}
       {games && games.length > 0 && (
         <section>
@@ -66,7 +66,7 @@ function summary(game: Game): string {
   return `${plays} in ${clock(game.seconds)}`;
 }
 
-function Upload() {
+export function Upload({ test = false, onDone }: { test?: boolean; onDone: (game: Game) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const cancel = useRef<() => void>(undefined);
   const [share, setShare] = useState<number | null>(null);
@@ -78,12 +78,13 @@ function Upload() {
     if (!file || share !== null) return;
     setError("");
     setShare(0);
-    const upload = uploadVideo(file, setShare);
+    const upload = uploadVideo(file, test, setShare);
     cancel.current = upload.cancel;
     try {
       const game = await upload.done;
       cancel.current = undefined;
-      location.hash = `#/${game.id}`;
+      setShare(null);
+      onDone(game);
     } catch (e) {
       if ((e as Error).name !== "AbortError") setError((e as Error).message);
       setShare(null);

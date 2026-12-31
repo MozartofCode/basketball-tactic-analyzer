@@ -25,6 +25,23 @@ def iou(a: Event, b: Event) -> float:
     return max(0.0, shared) / max(a.end - a.start + b.end - b.start - max(0.0, shared), 1e-9)
 
 
+def pair(found: list[Event], truth: list[Event]) -> list[tuple[Event, Event | None]]:
+    """Each found event with the true event it hits, for one kind of play. Surest first."""
+    left, pairs = list(truth), []
+    for event in sorted(found, key=lambda e: -e.confidence):
+        best = max(left, key=lambda t: iou(event, t), default=None)
+        if best is not None and iou(event, best) >= MIN_IOU:
+            left = [t for t in left if t is not best]
+        else:
+            best = None
+        pairs.append((event, best))
+    return pairs
+
+
+def on_ambiguous(event: Event, ambiguous: list[Event]) -> bool:
+    return any(iou(event, m) >= 0.3 for m in ambiguous if m.play == event.play)
+
+
 def match(found: list[Event], truth: list[Event], ambiguous: list[Event]) -> np.ndarray:
     """(plays, 3) counts of hits, false alarms and misses. Each true event is matched once.
 
@@ -32,16 +49,11 @@ def match(found: list[Event], truth: list[Event], ambiguous: list[Event]) -> np.
     """
     counts = np.zeros((len(PLAYS), 3), int)
     for k, play in enumerate(PLAYS):
-        open_truth = [e for e in truth if e.play == play]
-        maybe = [e for e in ambiguous if e.play == play]
-        for event in sorted((e for e in found if e.play == play), key=lambda e: -e.confidence):
-            best = max(open_truth, key=lambda t: iou(event, t), default=None)
-            if best is not None and iou(event, best) >= MIN_IOU:
-                open_truth.remove(best)
-                counts[k, 0] += 1
-            elif not any(iou(event, m) >= 0.3 for m in maybe):
-                counts[k, 1] += 1
-        counts[k, 2] = len(open_truth)
+        real = [e for e in truth if e.play == play]
+        pairs = pair([e for e in found if e.play == play], real)
+        counts[k, 0] = sum(hit is not None for _, hit in pairs)
+        counts[k, 1] = sum(hit is None and not on_ambiguous(e, ambiguous) for e, hit in pairs)
+        counts[k, 2] = len(real) - counts[k, 0]
     return counts
 
 
