@@ -7,13 +7,14 @@ from pathlib import Path
 DATA, MODELS = Path("data/detectors"), Path("models")
 
 
-def train_players(epochs: int, batch: int):
+def train_players(epochs: int, batch: int, resume: Path | None):
     from rfdetr import RFDETRSmall
 
     out = Path("runs/players")
     RFDETRSmall().train(
-        dataset_dir=str(DATA / "players"), epochs=epochs, batch_size=batch, output_dir=str(out)
-    )
+        dataset_dir=str(DATA / "players"), epochs=epochs, batch_size=batch, output_dir=str(out),
+        resume=str(resume) if resume else None,
+    )  # fmt: skip
     shutil.copy(out / "checkpoint_best_total.pth", MODELS / "players.pth")
 
 
@@ -41,10 +42,13 @@ if __name__ == "__main__":
     parser.add_argument("--epochs", type=int)
     parser.add_argument("--start", type=Path, default=MODELS / "yolo11s-pose.pt",
                         help="court weights to continue from")
+    parser.add_argument("--resume", type=Path,
+                        help="player checkpoint to resume, e.g. runs/players/last.ckpt; memory use "
+                             "grows on a Mac, so restarting helps when epochs slow down")
     parser.add_argument("--batch", type=int, default=8)
     args = parser.parse_args()
     MODELS.mkdir(exist_ok=True)
     if args.model == "players":
-        train_players(args.epochs or 20, args.batch)
+        train_players(args.epochs or 20, args.batch, args.resume)
     else:
         train_court(args.epochs or 60, args.batch, args.start)

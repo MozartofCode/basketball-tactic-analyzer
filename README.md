@@ -1,38 +1,124 @@
 # Basketball Tactic Analyzer
 
-Turns basketball broadcast footage into a playbook: which plays each team ran, with the clips.
+Turns basketball broadcast footage into a playbook: which plays each team ran, with a highlighted
+clip of each one.
 
 It converts video into a top-down map of player movement, then recognizes plays from the movement.
-A pick and roll looks the same on the map whatever the arena, jerseys or camera.
+A pick and roll looks the same on the map whatever the arena, jerseys or camera, so the play model
+can learn from NBA position data instead of thousands of hand-labelled videos.
 
-**Status:** milestone 1 of 7, video to court positions. The pipeline runs on synthetic footage;
-the detectors still need fine-tuning, and accuracy on real broadcasts has not been measured yet.
+It recognizes five plays: pick and roll, handoff, isolation, post-up and off-ball screen.
+
+Each play clip shows:
+
+- a box around every player on court, in their team's color
+- thick labelled boxes on the players running the play (ball handler, screener, passer, cutter)
+- the path those players took, drawn on the floor, and a line linking them
+- the play's name and the model's confidence
+- a top-down court map
+
+**Status:** works from the command line on short broadcast clips. There is no web app yet, and
+accuracy on real broadcasts has not been measured against human labels.
 
 ## How it works
 
-1. Find camera cuts (`perception/shots.py`).
-2. Detect players, ball and court landmarks (`perception/detect.py`).
-3. Map the image to court feet; frames without a visible court are dropped (`perception/court.py`).
-4. Track players, split them by jersey, find the ball handler (`perception/track.py`, `teams.py`).
-5. Save 10 positions per second in the format shared with the play model (`tracking/schema.py`).
+1. Find camera cuts, ignoring flashes and fast pans (`perception/shots.py`, `court.py`).
+2. Detect players, ball and 33 court landmarks (`perception/detect.py`).
+3. Map the image to court feet. Close-ups and replays without a visible court are dropped
+   (`perception/court.py`).
+4. Track players, split teams by jersey color, find the ball handler (`perception/track.py`,
+   `teams.py`).
+5. Cut the movement into half-court possessions (`plays/possessions.py`).
+6. Score every 4-second window with a small transformer and merge the scores into plays
+   (`plays/model.py`, `events.py`).
+7. Work out who ran the play and draw it on the video (`plays/roles.py`, `perception/highlight.py`).
 
 ## Setup
 
-Needs [uv](https://docs.astral.sh/uv/) and ffmpeg.
+Needs [uv](https://docs.astral.sh/uv/) and ffmpeg. No accounts or API keys. Trained weights are not
+included, so train them first. Everything ran on an Apple M5 Pro with 24 GB of memory.
 
 ```bash
 uv sync
-cp .env.example .env    # then add your free Roboflow API key
-uv run python scripts/download_datasets.py
+uv run python scripts/download_datasets.py            # detector images
 uv run python scripts/train_detectors.py court
 uv run python scripts/train_detectors.py players
-uv run python scripts/analyze_clip.py data/clips/my_clip.mp4
+uv run python scripts/prepare_tracking.py             # NBA position data, several GB
+uv run python -m tactics.plays.train --games 250 --epochs 8
 ```
 
-The last command writes a side-by-side check video to `outputs/`. Use footage from the main
-sideline camera; you need the right to use any footage you analyze.
+Then analyze a clip:
 
-`uv run pytest` runs the tests. `uv run python scripts/benchmark.py` measures model speed.
+```bash
+uv run python scripts/analyze_clip.py my_clip.mp4
+```
+
+It lists the plays and writes the highlighted clips, the raw results and a side-by-side check video
+to `outputs/`. Use footage from the main sideline camera that you have the right to use.
+
+`uv run pytest` runs the tests. `scripts/evaluate_detectors.py court|players` scores the detectors
+and `scripts/benchmark.py` measures speed.
+
+## Results
+
+### Play recognition
+
+F1 score on 25 games (4,403 possessions) that no method saw during training:
+
+| Play | Hand-written rules | Gradient boosting | Transformer |
+|---|---|---|---|
+| Pick and roll | 0.42 | 0.74 | **0.84** |
+| Handoff | 0.65 | 0.66 | **0.75** |
+| Isolation | 0.42 | 0.47 | **0.55** |
+| Post-up | 0.51 | 0.75 | **0.77** |
+| Off-ball screen | 0.60 | 0.52 | **0.63** |
+| Average | 0.52 | 0.63 | **0.71** |
+
+**What this does and does not show.** The correct answers come from hand-written rules applied to
+clean position data. Each method then sees a copy damaged to imitate broadcast video: jitter,
+missing players, a lost ball, swapped identities. So the scores measure how well a method recovers
+those rule-based answers from messy input. They are not agreement with a coach, and not accuracy on
+real broadcasts.
+
+### Court mapping
+
+On 190 frames from games not used in training, the typical position error is 0.96 ft, and 90% of
+mapped frames are under 2.85 ft. No court was found in 11 frames.
+
+### Player and ball detection
+
+On 132 frames from one game not used in training, it finds 94% of players with 0.30 false boxes per
+frame; 0% of frames have fewer than 8 in 10 players found. The ball is found in 64% of the frames
+where it is visible. One test game is a small sample.
+
+### Real broadcast clips
+
+A spot check, not a benchmark: ten clips of about 10 seconds from different games, reviewed from
+still frames by the AI assistant that helped build this, not by a coach. All ten gave a usable
+possession, and four gave plays, five in total. Two handoffs and a pick and roll looked right, with
+the right players labelled. An off-ball screen had a defender labelled as the cutter, and an
+isolation looked wrong. The six clips without a play were not checked for missed ones. Some of
+these clips were also used to fix problems in the pipeline.
+
+## Known limits
+
+- In crowds, a box can jump to another player for a moment, so a role label can land on the wrong
+  person. Off-ball screens suffer most.
+- Isolation is the weakest play: about half of its detections are wrong even in the test above.
+- The ball is often hidden, so who has it is partly inferred from how the teams are spaced.
+- The player detector learned from only three games, all involving the Celtics.
+- Close-ups, replays and unusual camera angles are skipped.
+
+## Data
+
+| Data | Used for | Terms |
+|---|---|---|
+| [Court landmarks](https://huggingface.co/datasets/koppolusameer/basketball-keypoint-detection-yolov8) | Court model | CC BY 4.0, originally from Roboflow |
+| [Players and ball](https://huggingface.co/datasets/koppolusameer/basketball-coco-20260416) | Player model | CC BY 4.0, originally from Roboflow |
+| [2015-16 NBA movement logs](https://github.com/sealneaward/nba-movement-data) | Play model | Rights to the underlying NBA data are unclear: non-commercial use, not redistributed |
+
+The published train and test splits mixed frames of the same games, so the scripts split them again
+by game.
 
 ## License
 
