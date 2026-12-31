@@ -134,6 +134,11 @@ uv run python scripts/prepare_tracking.py             # NBA position data, sever
 uv run python -m tactics.plays.train --games 250 --epochs 8
 ```
 
+To adapt the play model to real broadcasts, run `scripts/prepare_broadcast.py`, label the games under
+`"train"` in `docs/ai_labels.json`, then run `python -m tactics.plays.finetune`. It keeps a new model
+only if it does better on games it did not train on. **This step has not been run yet:** the code is
+tested, but those games have no labels, so the results above are from the model before this step.
+
 ## For developers
 
 - `uv run pytest` runs the tests.

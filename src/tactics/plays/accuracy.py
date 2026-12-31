@@ -8,6 +8,14 @@ from tactics.plays.rules import PLAYS, Event
 RESAMPLES = 2000
 
 
+def rows(labels: list[dict]) -> list[dict]:
+    """A play marked at one moment runs from a second before it to two seconds after."""
+    return [
+        {"start": max(0, r["moment"] - 1), "end": r["moment"] + 2, **r} if "moment" in r else r
+        for r in labels
+    ]
+
+
 def review(found: list[dict], labels: list[dict]) -> list[dict]:
     """Every marked or reported play with a verdict: found, missed, false or unsure."""
 

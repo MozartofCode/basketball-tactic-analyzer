@@ -22,6 +22,19 @@ def title(folder: Path) -> str:
     return f"{away.upper()} at {home.upper()}"
 
 
+def stitch(folder: Path, target: Path) -> None:
+    """Join a game's clips into one 720p video."""
+    clips = sorted(folder.glob("*.mp4"), key=lambda p: int(p.stem))
+    inputs = [part for clip in clips for part in ("-i", str(clip))]
+    joined = "".join(
+        f"[{i}:v]scale=1280:720,fps=60,setsar=1[v{i}];" for i in range(len(clips))
+    ) + "".join(f"[v{i}]" for i in range(len(clips)))
+    command = ["ffmpeg", "-y", "-loglevel", "error", *inputs, "-filter_complex"]
+    command += [f"{joined}concat=n={len(clips)}:v=1[out]", "-map", "[out]", "-c:v", "libx264"]
+    command += ["-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-g", "30"]
+    subprocess.run([*command, "-movflags", "+faststart", str(target)], check=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--games", type=int, default=20)
@@ -33,25 +46,17 @@ def main():
         if "-".join(f.name.split("-")[:3]) not in USED and title(f) not in taken
     ]  # fmt: skip
     for folder in unseen[: args.games]:
-        clips = sorted(folder.glob("*.mp4"), key=lambda p: int(p.stem))
         game = store.new_id()
         target = store.folder(game) / "source.mp4"
         target.parent.mkdir()
-        inputs = [part for clip in clips for part in ("-i", str(clip))]
-        joined = "".join(
-            f"[{i}:v]scale=1280:720,fps=60,setsar=1[v{i}];" for i in range(len(clips))
-        ) + "".join(f"[v{i}]" for i in range(len(clips)))
-        command = ["ffmpeg", "-y", "-loglevel", "error", *inputs, "-filter_complex"]
-        command += [f"{joined}concat=n={len(clips)}:v=1[out]", "-map", "[out]", "-c:v", "libx264"]
-        command += ["-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-g", "30"]
         try:
-            subprocess.run([*command, "-movflags", "+faststart", str(target)], check=True)
+            stitch(folder, target)
             fps, frames = video_info(target)
         except BaseException:
             shutil.rmtree(target.parent)
             raise
         store.add(game, title(folder), target.name, frames / fps, test=True)
-        print(f"{title(folder)}: {len(clips)} clips, {frames / fps:.0f} s", flush=True)
+        print(f"{title(folder)}: {frames / fps:.0f} s", flush=True)
 
 
 if __name__ == "__main__":

@@ -4,15 +4,7 @@ import json
 from pathlib import Path
 
 from tactics.api.db import Store
-from tactics.plays.accuracy import review, summary
-
-
-def rows(labels: list[dict]) -> list[dict]:
-    """A play marked at one moment runs from a second before it to two seconds after."""
-    return [
-        {"start": max(0, r["moment"] - 1), "end": r["moment"] + 2, **r} if "moment" in r else r
-        for r in labels
-    ]
+from tactics.plays.accuracy import review, rows, summary
 
 
 def show(title: str, reviews: list[list[dict]]) -> None:
