@@ -7,6 +7,7 @@ import supervision as sv
 
 from tactics.perception.court import LANDMARKS, project
 from tactics.perception.detect import Objects, split_objects
+from tactics.perception.highlight import write_highlights
 from tactics.perception.pipeline import VideoError, analyze
 from tactics.perception.render import render
 from tests.helpers import camera
@@ -74,14 +75,10 @@ class Fakes:
             result.append((points, inside * 0.9))
         return result
 
-    @staticmethod
-    def embed(crops):
-        return np.stack([c.reshape(-1, 3).mean(axis=0) / 255 for c in crops])
-
 
 def test_video_to_court_positions(video, tmp_path):
     fakes = Fakes()
-    result = analyze(video, fakes.objects, fakes.court, fakes.embed)
+    result = analyze(video, fakes.objects, fakes.court)
     tracks = result.tracks
     assert tracks.xy.shape[1] == 10
     assert sorted(np.bincount(tracks.team)) == [5, 5]
@@ -96,19 +93,32 @@ def test_video_to_court_positions(video, tmp_path):
     capture = cv2.VideoCapture(str(tmp_path / "check.mp4"))
     assert capture.get(cv2.CAP_PROP_FRAME_COUNT) == len(result.observations)
 
+    # a play clip marks the named players on the picture
+    handler = int(tracks.handler[15])
+    play = {"play": "isolation", "team": 0, "start": 1.0, "end": 2.0, "confidence": 0.9,
+            "roles": [{"role": "Isolation", "players": [handler]}]}  # fmt: skip
+    (clip,) = write_highlights(video, result, [play], tmp_path)
+    capture = cv2.VideoCapture(str(clip))
+    assert 85 <= capture.get(cv2.CAP_PROP_FRAME_COUNT) <= 92  # three seconds at 30 fps
+    capture.set(cv2.CAP_PROP_POS_FRAMES, 45)
+    marked = capture.read()[1].astype(int)
+    x1, y1, _, y2 = boxes_at(45)[1][0].astype(int)
+    edge = marked[(y1 + y2) // 2, x1 - 3 : x1 + 4]
+    assert (np.abs(edge - [0, 215, 255]).sum(axis=1) < 120).any()
+
 
 def test_clear_errors(video, tmp_path):
     broken = tmp_path / "broken.mp4"
     broken.write_bytes(b"not a video")
     fakes = Fakes()
     with pytest.raises(VideoError, match="not a readable"):
-        analyze(broken, fakes.objects, fakes.court, fakes.embed)
+        analyze(broken, fakes.objects, fakes.court)
 
     def no_court(frames):
         return [(np.zeros((33, 2)), np.zeros(33)) for _ in frames]
 
     with pytest.raises(VideoError, match="No basketball court"):
-        analyze(video, fakes.objects, no_court, fakes.embed)
+        analyze(video, fakes.objects, no_court)
 
 
 def test_split_objects_merges_duplicate_player_classes():

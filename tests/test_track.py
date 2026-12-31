@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from tactics.perception.teams import assign_teams
+from tactics.perception.teams import assign_teams, jersey_colors
 from tactics.perception.track import Tracklet, ball_handler, relink, resample, steady_handler
 from tactics.tracking.schema import CourtTracks
 
@@ -45,15 +45,20 @@ def test_steady_handler_ignores_touches_and_resets_on_cuts():
     assert steady_handler(raw, shots)[9] == -1
 
 
-def test_teams_vote_per_track():
+def test_teams_split_by_jersey_color():
     rng = np.random.default_rng(0)
-    red, blue = rng.normal(0, 0.1, (12, 20)), rng.normal(1, 0.1, (12, 20))
-    ids = [1, 2, 3] * 4 + [4, 5, 6] * 4
-    embeddings = np.vstack([red, blue])
-    embeddings[0] = blue[0]  # one bad crop of player 1
-    teams = assign_teams(ids, embeddings)
+
+    def crop(color):
+        noise = rng.normal(0, 12, (40, 24, 3))
+        return (np.array(color) + noise).clip(0, 255).astype(np.uint8)
+
+    white, black, floor = (225, 225, 230), (30, 30, 40), (200, 160, 110)
+    ids = [1, 2, 3] * 4 + [4, 5, 6] * 4 + [7]
+    crops = [crop(white) for _ in range(12)] + [crop(black) for _ in range(13)]
+    crops[0] = crop(floor)  # one bad crop of player 1
+    teams = assign_teams(ids, jersey_colors(crops))
     assert teams[1] == teams[2] == teams[3] != teams[4]
-    assert teams[4] == teams[5] == teams[6]
+    assert teams[4] == teams[5] == teams[6] == teams[7]
 
 
 def test_schema_round_trip_and_validation(tmp_path):

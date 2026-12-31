@@ -103,16 +103,36 @@ def fit_court(
     return CourtFit(to_image, seen[good])
 
 
+def _aim(fit: CourtFit, size: tuple[int, int]) -> np.ndarray:
+    """Where three fixed points of the picture land on the court."""
+    spots = np.array([[0.3, 0.55], [0.5, 0.65], [0.7, 0.55]]) * size
+    return project(fit.image_to_court, spots)
+
+
+def join_false_cuts(
+    shots: np.ndarray, fits: list[CourtFit | None], size: tuple[int, int], limit_ft: float = 6.0
+) -> np.ndarray:
+    """Undo cuts where the camera keeps looking at the same place (flashes, fast pans)."""
+    shots = shots.copy()
+    for t in np.flatnonzero(np.diff(shots)) + 1:
+        before = [f for f in fits[max(0, t - 4) : t] if f is not None]
+        after = [f for f in fits[t : t + 4] if f is not None]
+        if len(before) >= 2 and len(after) >= 2:
+            a = np.median([_aim(f, size) for f in before], axis=0)
+            b = np.median([_aim(f, size) for f in after], axis=0)
+            if np.median(np.linalg.norm(a - b, axis=1)) < limit_ft:
+                shots[t:][shots[t:] == shots[t]] = shots[t - 1]
+    return shots
+
+
 def drop_jumps(
     fits: list[CourtFit | None], shots: np.ndarray, size: tuple[int, int], limit_ft: float = 8.0
 ) -> list[CourtFit | None]:
     """Remove fits that disagree with the frames around them, since a camera cannot teleport."""
-    width, height = size
-    spots = np.array([[0.3, 0.55], [0.5, 0.65], [0.7, 0.55]]) * [width, height]
-    where = np.full((len(fits), len(spots), 2), np.nan)
+    where = np.full((len(fits), 3, 2), np.nan)
     for t, fit in enumerate(fits):
         if fit is not None:
-            where[t] = project(fit.image_to_court, spots)
+            where[t] = _aim(fit, size)
     kept = list(fits)
     for t, fit in enumerate(fits):
         if fit is None:

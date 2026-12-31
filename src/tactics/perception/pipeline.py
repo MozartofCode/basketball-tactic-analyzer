@@ -15,17 +15,18 @@ from tactics.perception.court import (
     CourtFit,
     drop_jumps,
     fit_court,
+    join_false_cuts,
     on_court,
     project,
     smooth_fits,
 )
 from tactics.perception.shots import find_cuts, shot_ids
-from tactics.perception.teams import assign_teams, jersey_crop
+from tactics.perception.teams import assign_teams, jersey_colors, jersey_crop
 from tactics.perception.track import Tracklet, ball_handler, relink, resample, steady_handler
 from tactics.tracking.schema import FPS, UNKNOWN, CourtTracks
 
 ANALYSIS_FPS = 15
-CROP_INTERVAL = 0.7  # seconds between jersey samples of one track
+CROP_INTERVAL = 0.3  # seconds between jersey samples of one track
 MIN_TRACK_SECONDS = 0.5
 
 
@@ -90,11 +91,10 @@ def analyze(
     video: Path,
     objects: Callable,
     court: Callable,
-    embed: Callable,
     batch: int = 8,
     progress: Callable[[float], None] | None = None,
 ) -> Analysis:
-    """`objects`, `court` and `embed` are the detectors, passed in so tests can replace them."""
+    """`objects` and `court` are the detectors, passed in so tests can replace them."""
     timings: dict[str, float] = defaultdict(float)
 
     @contextmanager
@@ -164,14 +164,16 @@ def analyze(
         if progress:
             progress(min(1.0, numbers[-1] / max(count, 1)))
 
-    shots = np.array([o.shot for o in observations])
+    shots = join_false_cuts(np.array([o.shot for o in observations]), raw_fits, size)
+    for seen, shot in zip(observations, shots, strict=True):
+        seen.shot = int(shot)
     fits = smooth_fits(drop_jumps(raw_fits, shots, size), shots)
     if not any(fits):
         raise VideoError(
             "No basketball court was found. Use footage from the main sideline broadcast camera."
         )
     with timed("teams"):
-        teams = assign_teams(crop_ids, embed(crops)) if crops else {}
+        teams = assign_teams(crop_ids, jersey_colors(crops)) if crops else {}
     tracks, player_of = _to_court_tracks(observations, fits, teams)
     return Analysis(tracks, observations, fits, player_of, dict(timings))
 

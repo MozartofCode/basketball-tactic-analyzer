@@ -1635,7 +1635,6 @@ dependencies = [
     { name = "scikit-learn" },
     { name = "supervision" },
     { name = "trackers" },
-    { name = "transformers" },
     { name = "ultralytics" },
 ]
 
@@ -1655,7 +1654,6 @@ requires-dist = [
     { name = "scikit-learn", specifier = ">=1.10.0" },
     { name = "supervision", specifier = ">=0.34.4" },
     { name = "trackers", specifier = ">=2.7.2" },
-    { name = "transformers", specifier = ">=5.27.1" },
     { name = "ultralytics", specifier = ">=8.4.268" },
 ]
 

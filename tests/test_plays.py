@@ -7,6 +7,7 @@ from tactics.plays.dataset import WINDOW, active, features, mirrored, targets, w
 from tactics.plays.evaluate import match, scores
 from tactics.plays.events import decode
 from tactics.plays.possessions import Possession, split_possessions
+from tactics.plays.roles import ROLES, participants
 from tactics.plays.rules import PLAYS, Event, label
 from tactics.tracking.augment import corrupt
 from tactics.tracking.schema import CourtTracks
@@ -170,3 +171,29 @@ def test_playbook_reports_source_video_times(tmp_path):
     (play,) = playbook(source, Certain())
     assert play["play"] == "isolation" and play["team"] == 0
     assert 102 <= play["start"] < play["end"] <= 105
+    assert play["roles"] == [{"role": "Isolation", "players": [0]}]
+
+
+@pytest.mark.parametrize(
+    ("play", "slots"),
+    [(pick_and_roll, [0, 1]), (handoff, [3, 0]), (isolation, [0]), (post_up, [0]),
+     (off_ball_screen, [3, 4])],
+)  # fmt: skip
+@pytest.mark.parametrize("use_rules", [True, False])
+def test_participants(play, slots, use_rules, monkeypatch):
+    possession = play()
+    (event,) = label(possession)
+    if not use_rules:  # the model can find plays that the rules miss
+        monkeypatch.setattr("tactics.plays.roles.label", lambda *_: [])
+    assert participants(possession, event) == slots
+    assert len(ROLES[event.play]) == len(slots)
+
+
+def test_video_offense_survives_a_wrong_ball_handler():
+    """Defenders guard the basket, so spacing outvotes brief mistakes about who has the ball."""
+    xy, handler = still(100)
+    handler[30:42] = 5  # the defender next to the ball
+    handler[60:75] = -1  # ball not seen
+    (found,) = split_possessions(tracks(xy, handler), video=True)
+    assert found.team == 0
+    assert found.seconds == 10

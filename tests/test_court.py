@@ -8,6 +8,7 @@ from tactics.perception.court import (
     CourtFit,
     drop_jumps,
     fit_court,
+    join_false_cuts,
     on_court,
     project,
     smooth_fits,
@@ -91,3 +92,10 @@ def test_on_court():
 
 def test_camera_helper_is_a_valid_view():
     assert cv2.determinant(camera(20)) != 0
+
+
+def test_only_real_cuts_survive():
+    pans = [20 + 0.4 * t for t in range(10)] + [75 - 0.4 * t for t in range(10)]
+    fits = [fit_court(*observe(camera(pan=p))) for p in pans]
+    shots = np.array([0] * 5 + [1] * 5 + [2] * 10)
+    assert join_false_cuts(shots, fits, (1280, 720)).tolist() == [0] * 10 + [2] * 10

@@ -1,13 +1,11 @@
-"""Split tracked players into two teams by jersey appearance."""
+"""Split tracked players into two teams by jersey color.
 
-from collections import defaultdict
+A general image-embedding model (SigLIP) was tried first and grouped players by pose and blur;
+on six test games plain color separated almost every track correctly.
+"""
 
+import cv2
 import numpy as np
-import torch
-
-from tactics.perception.detect import device
-
-MODEL = "google/siglip-base-patch16-224"
 
 
 def jersey_crop(frame_rgb: np.ndarray, box: np.ndarray) -> np.ndarray | None:
@@ -22,34 +20,28 @@ def jersey_crop(frame_rgb: np.ndarray, box: np.ndarray) -> np.ndarray | None:
     return frame_rgb[top:bottom, left:right].copy()
 
 
-class JerseyEmbedder:
-    def __init__(self):
-        from transformers import AutoImageProcessor, SiglipVisionModel
-
-        self.device = device()
-        self.processor = AutoImageProcessor.from_pretrained(MODEL)
-        self.model = SiglipVisionModel.from_pretrained(MODEL).to(self.device).eval()
-
-    @torch.inference_mode()
-    def __call__(self, crops: list[np.ndarray], batch: int = 64) -> np.ndarray:
-        parts = []
-        for i in range(0, len(crops), batch):
-            inputs = self.processor(images=crops[i : i + batch], return_tensors="pt")
-            output = self.model(**inputs.to(self.device)).pooler_output
-            parts.append(torch.nn.functional.normalize(output, dim=1).cpu().numpy())
-        return np.concatenate(parts)
+def jersey_colors(crops: list[np.ndarray]) -> np.ndarray:
+    """Coarse color histogram per crop, in Lab space so brightness and hue are separate."""
+    rows = []
+    for crop in crops:
+        lab = cv2.cvtColor(crop, cv2.COLOR_RGB2LAB).reshape(-1, 3).astype(int)
+        light = lab[:, 0] // 43
+        a, b = ((lab[:, 1:] - 64).clip(0, 127) // 16).T
+        counts = np.bincount(light * 64 + a * 8 + b, minlength=6 * 64)
+        rows.append(np.sqrt(counts / len(lab)))
+    return np.stack(rows)
 
 
-def assign_teams(track_ids: list[int], embeddings: np.ndarray) -> dict[int, int]:
-    """Cluster crops into two groups, then let each track vote."""
+def assign_teams(track_ids: list[int], colors: np.ndarray) -> dict[int, int]:
+    """Cluster each track's average color; one bad crop barely moves the average."""
     from sklearn.cluster import KMeans
-    from sklearn.decomposition import PCA
 
-    if len(set(track_ids)) < 2:
-        return dict.fromkeys(track_ids, 0)
-    reduced = PCA(min(16, *embeddings.shape), random_state=0).fit_transform(embeddings)
-    labels = KMeans(2, n_init=10, random_state=0).fit_predict(reduced)
-    votes = defaultdict(list)
-    for track, label in zip(track_ids, labels, strict=True):
-        votes[track].append(label)
-    return {track: int(np.mean(v) > 0.5) for track, v in votes.items()}
+    ids = np.array(track_ids)
+    tracks, counts = np.unique(ids, return_counts=True)
+    if len(tracks) < 2:
+        return {int(t): 0 for t in tracks}
+    average = np.stack([colors[ids == t].mean(axis=0) for t in tracks])
+    # Find the two colors from well-observed tracks, then place the brief ones.
+    solid = counts >= 3 if (counts >= 3).sum() >= 4 else counts > 0
+    clusters = KMeans(2, n_init=20, random_state=0).fit(average[solid])
+    return {int(t): int(k) for t, k in zip(tracks, clusters.predict(average), strict=True)}

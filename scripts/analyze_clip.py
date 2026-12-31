@@ -1,4 +1,4 @@
-"""Analyze one clip: list the plays and write the side-by-side check video."""
+"""Analyze one clip: list the plays, cut a highlighted clip of each, and write a check video."""
 
 import argparse
 import json
@@ -6,9 +6,9 @@ import sys
 from pathlib import Path
 
 from tactics.perception.detect import CourtDetector, ObjectDetector
+from tactics.perception.highlight import write_highlights
 from tactics.perception.pipeline import VideoError, analyze
 from tactics.perception.render import render
-from tactics.perception.teams import JerseyEmbedder
 from tactics.plays.model import PlayModel
 from tactics.plays.playbook import playbook
 
@@ -26,7 +26,7 @@ def main():
             sys.exit(f"Missing {path}. See the README for setup steps.")
     try:
         result = analyze(
-            args.video, ObjectDetector(args.players), CourtDetector(args.court), JerseyEmbedder(),
+            args.video, ObjectDetector(args.players), CourtDetector(args.court),
             progress=lambda p: print(f"\r{p:4.0%}", end="", flush=True),
         )
     except VideoError as error:
@@ -41,6 +41,9 @@ def main():
               f"{p['confidence']:.0%}")
     if not plays:
         print("no plays recognized")
+    folder = args.out / args.video.stem
+    write_highlights(args.video, result, plays, folder)
+    print(f"{len(plays)} highlighted clips in {folder}")
     seconds = result.observations[-1].time
     for name, spent in result.timings.items():
         print(f"{name:10s} {spent:7.1f}s")
