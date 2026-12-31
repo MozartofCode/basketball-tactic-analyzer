@@ -12,6 +12,7 @@ outputs/
 *.pt
 *.pth
 *.mp4
+!docs/demo.mp4
 *.mov
 *.7z
 *.parquet

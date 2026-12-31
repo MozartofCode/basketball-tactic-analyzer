@@ -24,10 +24,7 @@ function App() {
     <>
       <nav>
         <a href="#/">Tactic Analyzer</a>
-        <span>
-          <a href="#/">Videos</a>
-          <a href="#/accuracy">Accuracy</a>
-        </span>
+        {id && <a href="#/">All videos</a>}
       </nav>
       <Page key={id} id={id} />
     </>

@@ -31,8 +31,7 @@ export function Home() {
     <main className="home">
       <h1>See the plays each team ran</h1>
       <p className="lead">
-        Add broadcast footage from the main sideline camera. You get every pick and roll, handoff,
-        isolation, post-up and off-ball screen the app recognizes, each with its own clip.
+        Add a game video. The app finds the plays and cuts a clip of each one.
       </p>
       <Upload onDone={(game) => (location.hash = `#/${game.id}`)} />
       {error && <p className="error" role="alert">{error}</p>}
@@ -54,6 +53,7 @@ export function Home() {
           </ul>
         </section>
       )}
+      <footer><a href="#/accuracy">Test how accurate the app is</a></footer>
     </main>
   );
 }
@@ -112,7 +112,7 @@ export function Upload({ test = false, onDone }: { test?: boolean; onDone: (game
       {share === null ? (
         <>
           <button className="primary" onClick={() => input.current?.click()}>Choose a video</button>
-          <p>or drop it here. MP4, MOV, MKV or WebM, up to 15 minutes.</p>
+          <p>or drop it here. Use the main TV camera view, up to 15 minutes.</p>
         </>
       ) : (
         <>

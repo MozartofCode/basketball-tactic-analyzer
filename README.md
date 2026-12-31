@@ -1,29 +1,35 @@
 # Basketball Tactic Analyzer
 
-Turns basketball broadcast footage into a playbook: which plays each team ran, with a highlighted
-clip of each one.
+Upload basketball broadcast footage. Get the plays each team ran, with a highlighted clip of each.
 
-It converts video into a top-down map of player movement, then recognizes plays from the movement.
-A pick and roll looks the same on the map whatever the arena, jerseys or camera, so the play model
-can learn from NBA position data instead of thousands of hand-labelled videos.
+![Demo: a video is added, analyzed, and its plays are watched one by one](docs/demo.gif)
+
+[Watch the demo as a video](docs/demo.mp4). It shows the real app analyzing a real NBA clip.
+Broadcast footage can't be published here, so the pictures inside the clips are redrawn from the
+player and court positions the app found. In the app you see the original footage.
 
 It recognizes five plays: pick and roll, handoff, isolation, post-up and off-ball screen.
 
-Each play clip shows:
+**How good is it?** On 20 unseen NBA games it found about a third of the plays (19 of 54), and 61%
+of the plays it reported were right (19 of 31). The answers it was compared with were
+[labeled by AI, not by a person](#real-broadcasts). Treat it as a working prototype.
 
-- a box around every player on court, in their team's color
-- thick labelled boxes on the players running the play (ball handler, screener, passer, cutter)
-- the path those players took, drawn on the floor, and a line linking them
-- the play's name and the model's confidence
-- a top-down court map
+## Use it
 
-In the web app you upload a video, see each team's plays drawn as X's-and-O's diagrams from the
-players' real movement, and click one to watch its clip.
+1. Install the tools once: `brew install uv node ffmpeg`
+2. Double-click `start.command`, or run `./start.command`. The app opens in your browser.
+3. Choose a video, wait, and click a play to watch it.
 
-**Status:** the web app runs on your own computer. It includes a page for measuring accuracy on real
-broadcasts, but nobody has finished labeling the test videos yet, so there is no result to report.
+The trained models are not in this repository, so [train them](#train-the-models) before the first
+start. Use videos you have the right to use, filmed from the main sideline camera, up to 15 minutes.
+A video of 4 minutes 46 seconds took just under 3 minutes on an Apple M5 Pro. Everything stays on
+your computer.
 
 ## How it works
+
+The app turns video into a top-down map of player movement, then recognizes plays from the movement.
+A pick and roll looks the same on the map whatever the arena, jerseys or camera, so the play model
+can learn from NBA position data instead of thousands of hand-labelled videos.
 
 1. Find camera cuts, ignoring flashes and fast pans (`perception/shots.py`, `court.py`).
 2. Detect players, ball and 33 court landmarks (`perception/detect.py`).
@@ -38,62 +44,36 @@ broadcasts, but nobody has finished labeling the test videos yet, so there is no
 8. Serve it: FastAPI and SQLite, one background process that analyzes videos in turn, and a React
    page (`api/`, `web/`).
 
-## Setup
-
-Needs [uv](https://docs.astral.sh/uv/), ffmpeg and Node.js. No accounts or API keys. Trained weights are not
-included, so train them first. Everything ran on an Apple M5 Pro with 24 GB of memory.
-
-```bash
-uv sync
-uv run python scripts/download_datasets.py            # detector images
-uv run python scripts/train_detectors.py court
-uv run python scripts/train_detectors.py players
-uv run python scripts/prepare_tracking.py             # NBA position data, several GB
-uv run python -m tactics.plays.train --games 250 --epochs 8
-```
-
-Then build the pages once and start the app:
-
-```bash
-npm --prefix web ci
-npm --prefix web run build
-uv run python -m tactics.api
-```
-
-Open http://localhost:8000. It takes MP4, MOV, M4V, MKV and WebM videos up to 15 minutes and 3 GB,
-filmed from the main sideline camera, that you have the right to use. A video of
-4 minutes 46 seconds took just under 3 minutes on the M5 Pro. Videos and clips stay in `data/games/`
-on your computer until you delete them in the app. The app has no login and only accepts
-connections from the same computer.
-
-To work on the pages, run `npm --prefix web run dev` next to the server.
-
-Without the app, `uv run python scripts/analyze_clip.py my_clip.mp4` lists the plays and writes the
-highlighted clips, the raw results and a side-by-side check video to `outputs/`.
-
-`uv run pytest` runs the tests. `scripts/evaluate_detectors.py court|players` scores the detectors
-and `scripts/benchmark.py` measures speed.
-
-## Measuring accuracy on real broadcasts
-
-The Accuracy page compares the app with a person watching the same videos:
-
-1. Mark every play you see, with the keyboard or the mouse. The app's answers stay hidden.
-2. Finish the video. Its labels can no longer be changed, and the app's plays appear next to yours.
-3. The page adds up all finished videos: how many real plays were found, how many reported plays
-   were right, whether the team was right, and an F1 score for each play.
-
-A reported play counts as right when the kind of play matches and the times overlap by at least
-half, the same rule as in the tests below. Plays you mark as "not sure" count neither way. With
-five or more videos it also shows a likely range, found by resampling whole videos.
-
-`uv run python scripts/download_datasets.py --clips` and then
-`uv run python scripts/add_test_videos.py` add games that were not used while building the
-pipeline. Add `--games N` for more.
-
 ## Results
 
-### Play recognition
+### Real broadcasts
+
+20 games that were not used to build or tune the app, about 40 seconds each:
+
+| Play | Real plays | Found | Wrongly reported | F1 |
+|---|---|---|---|---|
+| Pick and roll | 28 | 10 | 1 | 0.51 |
+| Handoff | 8 | 2 | 1 | 0.36 |
+| Isolation | 8 | 3 | 3 | 0.43 |
+| Post-up | 0 | 0 | 1 | n/a |
+| Off-ball screen | 10 | 4 | 6 | 0.40 |
+| All | 54 | 19 (35%) | 12 | 0.45 |
+
+The likely range is 21% to 51% for plays found and 39% to 83% for reports that were right. The team
+was right for every play found.
+
+**Who labeled the plays.** AI reviewers (Claude) did, from still frames at three per second, without
+seeing the app's answers. No person has checked them. They marked 32 more plays as unsure, and those
+count neither way. A second AI reviewer labeled five of the games separately and matched 10 of the
+first one's 11 sure plays. Two copies of the same AI can share the same mistakes, so that agreement
+is weaker evidence than two people agreeing.
+
+**Why it misses plays.** In half of these games, which were checked for causes, the players were
+mostly tracked well, but the play model often gave real plays a low score. Accepting lower scores
+found a few more plays, but soon added more wrong ones than right ones. The likely fix is training on labeled broadcast
+video as well as position data.
+
+### Play model on NBA position data
 
 F1 score on 25 games (4,403 possessions) that no method saw during training:
 
@@ -123,14 +103,44 @@ On 132 frames from one game not used in training, it finds 94% of players with 0
 frame; 0% of frames have fewer than 8 in 10 players found. The ball is found in 64% of the frames
 where it is visible. One test game is a small sample.
 
-### Real broadcast clips
+## Test it yourself
 
-A spot check, not a benchmark: ten clips of about 10 seconds from different games, reviewed from
-still frames by the AI assistant that helped build this, not by a coach. All ten gave a usable
-possession, and four gave plays, five in total. Two handoffs and a pick and roll looked right, with
-the right players labelled. An off-ball screen had a defender labelled as the cutter, and an
-isolation looked wrong. The six clips without a play were not checked for missed ones. Some of
-these clips were also used to fix problems in the pipeline.
+The Accuracy page compares the app with a person watching the same videos:
+
+1. Mark every play you see, with the keyboard or the mouse. The app's answers stay hidden.
+2. Finish the video. Its labels can no longer be changed, and the app's plays appear next to yours.
+3. The page adds up all finished videos: how many real plays were found, how many reported plays
+   were right, whether the team was right, and an F1 score for each play.
+
+A reported play counts as right when the kind of play matches and the times overlap by at least
+half, the same rule as in the tests below. Plays you mark as "not sure" count neither way. With
+five or more videos it also shows a likely range, found by resampling whole videos.
+
+The labels behind the result above are in `docs/ai_labels.json`. To repeat it, download the clips with
+`uv run python scripts/download_datasets.py --clips`, start the app, add the games with
+`uv run python scripts/add_test_videos.py`, and when they are analyzed run
+`uv run python scripts/score_ai_labels.py`.
+
+## Train the models
+
+Needs no accounts or API keys. Everything ran on an Apple M5 Pro with 24 GB of memory.
+
+```bash
+uv sync
+uv run python scripts/download_datasets.py            # detector images
+uv run python scripts/train_detectors.py court
+uv run python scripts/train_detectors.py players
+uv run python scripts/prepare_tracking.py             # NBA position data, several GB
+uv run python -m tactics.plays.train --games 250 --epochs 8
+```
+
+## For developers
+
+- `uv run pytest` runs the tests.
+- `npm --prefix web run dev` runs the pages with live reload, next to the running app.
+- `uv run python scripts/analyze_clip.py my_clip.mp4` analyzes a video without the app.
+- `scripts/evaluate_detectors.py court|players` scores the detectors, `scripts/benchmark.py`
+  measures speed and `scripts/make_demo.py` records the demo.
 
 ## Known limits
 
