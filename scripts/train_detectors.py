@@ -23,10 +23,10 @@ def train_court(epochs: int, batch: int):
     from tactics.perception.detect import device
 
     model = YOLO(str(MODELS / "yolo11s-pose.pt"))
-    # Mirroring would swap left and right landmarks, and mosaics break the court's geometry.
+    # Mosaics would break the court's geometry. Mirroring is safe because flip_idx is set.
     model.train(
         data=str((DATA / "court/data.yaml").resolve()), epochs=epochs, batch=batch, imgsz=640,
-        device=device(), fliplr=0.0, mosaic=0.0, project=str(Path("runs").resolve()), name="court",
+        device=device(), mosaic=0.0, project=str(Path("runs").resolve()), name="court",
         exist_ok=True,
     )
     shutil.copy(Path(model.trainer.best), MODELS / "court.pt")

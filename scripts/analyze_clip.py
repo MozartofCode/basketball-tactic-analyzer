@@ -1,6 +1,7 @@
-"""Analyze one clip and write the side-by-side check video."""
+"""Analyze one clip: list the plays and write the side-by-side check video."""
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -8,6 +9,8 @@ from tactics.perception.detect import CourtDetector, ObjectDetector
 from tactics.perception.pipeline import VideoError, analyze
 from tactics.perception.render import render
 from tactics.perception.teams import JerseyEmbedder
+from tactics.plays.model import PlayModel
+from tactics.plays.playbook import playbook
 
 
 def main():
@@ -15,9 +18,10 @@ def main():
     parser.add_argument("video", type=Path)
     parser.add_argument("--players", type=Path, default=Path("models/players.pth"))
     parser.add_argument("--court", type=Path, default=Path("models/court.pt"))
+    parser.add_argument("--plays", type=Path, default=Path("models/plays.pt"))
     parser.add_argument("--out", type=Path, default=Path("outputs"))
     args = parser.parse_args()
-    for path in (args.video, args.players, args.court):
+    for path in (args.video, args.players, args.court, args.plays):
         if not path.exists():
             sys.exit(f"Missing {path}. See the README for setup steps.")
     try:
@@ -30,6 +34,13 @@ def main():
     print()
     result.tracks.save(args.out / f"{args.video.stem}.npz")
     render(args.video, result, args.out / f"{args.video.stem}_check.mp4")
+    plays = playbook(result.tracks, PlayModel(args.plays))
+    (args.out / f"{args.video.stem}.json").write_text(json.dumps(plays, indent=1))
+    for p in plays:
+        print(f"team {p['team']}  {p['start']:6.1f}-{p['end']:5.1f}s  {p['play']:16s} "
+              f"{p['confidence']:.0%}")
+    if not plays:
+        print("no plays recognized")
     seconds = result.observations[-1].time
     for name, spent in result.timings.items():
         print(f"{name:10s} {spent:7.1f}s")

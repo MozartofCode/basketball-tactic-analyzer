@@ -1,0 +1,172 @@
+"""Rules, possessions, windows and event decoding on small hand-made plays."""
+
+import numpy as np
+import pytest
+
+from tactics.plays.dataset import WINDOW, active, features, mirrored, targets, windows
+from tactics.plays.evaluate import match, scores
+from tactics.plays.events import decode
+from tactics.plays.possessions import Possession, split_possessions
+from tactics.plays.rules import PLAYS, Event, label
+from tactics.tracking.augment import corrupt
+from tactics.tracking.schema import CourtTracks
+
+SPOTS = np.array(
+    [[30, 25], [8, 3], [8, 47], [24, 4], [24, 46], [26, 25], [9, 8], [9, 42], [21, 9], [21, 41]],
+    float,
+)
+
+
+def still(frames=80):
+    return np.repeat(SPOTS[None], frames, axis=0), np.zeros(frames, int)
+
+
+def line(a, b, n):
+    return np.linspace(a, b, n)
+
+
+def pick_and_roll():
+    xy, handler = still()
+    xy[:, 1] = [27, 28]  # the screener stands next to the defender
+    xy[30:50, 0] = line([30, 25], [15, 31], 20)
+    xy[50:, 0] = [15, 31]
+    xy[30:50, 5] = line([26, 25], [22, 27], 20)
+    xy[50:, 5] = [18, 29]
+    return Possession(xy, handler, 0, 0.0)
+
+
+def handoff():
+    xy, handler = still()
+    xy[20:40, 3] = line([24, 4], [29, 23], 20)
+    xy[40:60, 3] = line([29, 23], [18, 40], 20)
+    xy[60:, 3] = [18, 40]
+    handler[40:] = 3
+    return Possession(xy, handler, 0, 0.0)
+
+
+def isolation():
+    xy, handler = still()
+    xy[30:60, 0] = line([30, 25], [9, 25], 30)
+    xy[30:60, 5] = line([26, 25], [7, 25], 30)
+    xy[60:, 0], xy[60:, 5] = [9, 25], [7, 25]
+    return Possession(xy, handler, 0, 0.0)
+
+
+def post_up():
+    xy, handler = still()
+    xy[:, 0], xy[:, 5] = [10, 36], [8, 33.5]
+    return Possession(xy, handler, 0, 0.0)
+
+
+def off_ball_screen():
+    xy, handler = still()
+    xy[:, 4], xy[:, 9] = [16, 12], [13, 10]
+    xy[20:45, 3] = line([24, 4], [8, 20], 25)
+    xy[45:, 3] = [8, 20]
+    xy[20:34, 8] = line([21, 6], [16, 13], 14)
+    xy[34:, 8] = [16, 13]  # stuck on the screen
+    return Possession(xy, handler, 0, 0.0)
+
+
+@pytest.mark.parametrize("play", [pick_and_roll, handoff, isolation, post_up, off_ball_screen])
+def test_each_rule_finds_its_own_play(play):
+    found = {e.play for e in label(play())}
+    assert found == {play.__name__}
+
+
+def test_nothing_happening_has_no_label():
+    xy, handler = still()
+    assert label(Possession(xy, handler, 0, 0.0)) == []
+
+
+def tracks(xy, handler, team=None):
+    n = len(xy)
+    return CourtTracks(xy, np.array([0] * 5 + [1] * 5) if team is None else team, handler,
+                       np.zeros(n, int))
+
+
+def test_possessions_split_on_turnover_and_face_the_same_basket():
+    xy, handler = still(120)
+    xy[60:] = np.array([94.0, 50.0]) - xy[60:]
+    handler[60:] = 7
+    first, second = split_possessions(tracks(xy, handler))
+    assert (first.team, second.team) == (0, 1)
+    assert first.seconds == second.seconds == 6
+    # team 1 has the ball, so its players fill the offensive slots
+    assert np.allclose(second.xy[0, second.handler[0]], SPOTS[7])
+
+
+def test_broken_tracks_share_a_slot():
+    xy, handler = still()
+    late = np.full((80, 1, 2), np.nan)
+    late[40:, 0] = xy[40:, 1]
+    xy[40:, 1] = np.nan
+    joined = np.concatenate([xy, late], axis=1)
+    team = np.array([0] * 5 + [1] * 5 + [0])
+    (possession,) = split_possessions(tracks(joined, handler, team))
+    assert np.isfinite(possession.xy).all()
+
+
+def test_windows_targets_and_features():
+    possession = pick_and_roll()
+    xy, handler, times = windows(possession, 5)
+    assert xy.shape == (16, WINDOW, 10, 2) and np.isnan(xy[0, : WINDOW // 2]).all()
+    y = targets(possession, times)
+    (event,) = label(possession)
+    assert (y[active(event, times), 0] == 1).all() and (y[[0, -1], 0] == 0).all()
+    x = features(xy, handler)
+    assert np.isfinite(x).all() and (x[0, :, 0] == [0] * 6 + [1, 0, 0]).sum() > 0
+    assert mirrored(xy)[8, 20, 1, 1] == 50 - xy[8, 20, 1, 1]
+
+
+def test_corruption_keeps_shape_and_does_not_touch_the_original():
+    possession = handoff()
+    before = possession.xy.copy()
+    for seed in range(20):
+        noisy = corrupt(possession, np.random.default_rng(seed))
+        assert noisy.xy.shape == before.shape and noisy.handler.max() < 5
+    assert np.array_equal(possession.xy, before)
+
+
+def test_perfect_scores_decode_to_the_true_events():
+    for play in (pick_and_roll(), isolation()):
+        times = np.arange(0, 80, 3) / 10
+        truth = label(play)
+        found = decode((targets(play, times) == 1).astype(float), times, 8.0, [0.5] * len(PLAYS))
+        assert match(found, truth, []).sum(axis=0).tolist() == [1, 0, 0]
+
+
+def test_matching_counts():
+    truth = [Event("handoff", 1, 4), Event("handoff", 6, 9)]
+    found = [Event("handoff", 1.2, 4), Event("handoff", 1, 4.1), Event("post_up", 0, 3)]
+    counts = match(found, truth, [Event("post_up", 0, 3)])
+    assert counts[PLAYS.index("handoff")].tolist() == [1, 1, 1]
+    assert counts[PLAYS.index("post_up")].tolist() == [0, 0, 0]
+    assert scores(counts)[1].tolist() == [0.5, 0.5, 0.5]
+
+
+def test_playbook_reports_source_video_times(tmp_path):
+    import torch
+
+    from tactics.plays.model import PlayModel, PlayTransformer
+    from tactics.plays.playbook import playbook
+
+    path = tmp_path / "m.pt"
+    torch.save({"weights": PlayTransformer().state_dict(), "thresholds": [0.5] * 5}, path)
+    model = PlayModel(path)
+    xy, handler = still(80)
+    source = tracks(xy, handler)
+    source.start = 100.0
+    assert model(*windows(pick_and_roll(), 5)[:2]).shape == (16, 5)
+
+    class Certain:
+        thresholds = [0.5] * 5
+
+        def __call__(self, xy, handler):
+            out = np.zeros((len(xy), 5))
+            out[8:16, 2] = 0.9
+            return out
+
+    (play,) = playbook(source, Certain())
+    assert play["play"] == "isolation" and play["team"] == 0
+    assert 102 <= play["start"] < play["end"] <= 105

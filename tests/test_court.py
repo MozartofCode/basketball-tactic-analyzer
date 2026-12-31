@@ -41,6 +41,10 @@ def test_rejects_too_few_or_collinear_landmarks(keep):
     assert fit_court(points, confidence) is None
 
 
+def test_rejects_landmarks_stacked_on_one_spot():
+    assert fit_court(np.full((33, 2), 500.0), np.ones(33)) is None
+
+
 def test_smoothing_reduces_error_while_panning_and_fills_gaps():
     matrices = [camera(pan=20 + 0.5 * t) for t in range(20)]
     fits = [fit_court(*observe(m, noise=3.0, seed=t)) for t, m in enumerate(matrices)]

@@ -45,6 +45,10 @@ def _landmarks() -> np.ndarray:
 
 
 LANDMARKS = _landmarks()
+# Which landmark each one becomes when the image is mirrored left to right.
+MIRROR = [
+    int(np.abs(LANDMARKS - [LENGTH - x, y]).sum(axis=1).argmin()) for x, y in LANDMARKS
+]
 
 
 def project(matrix: np.ndarray, points: np.ndarray) -> np.ndarray:
@@ -75,6 +79,9 @@ def fit_court(
     """Fit one frame. None means the frame does not show a usable court view."""
     seen = np.flatnonzero(confidence >= min_confidence)
     if len(seen) < min_points:
+        return None
+    # A model or label failure can stack every landmark on one spot.
+    if np.linalg.svd(keypoints[seen] - keypoints[seen].mean(axis=0), compute_uv=False)[1] < 20.0:
         return None
     image, court = keypoints[seen].astype(np.float64), LANDMARKS[seen]
     # RANSAC measures error in destination units, so fit towards the court to threshold in feet.
