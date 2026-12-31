@@ -45,3 +45,17 @@ def assign_teams(track_ids: list[int], colors: np.ndarray) -> dict[int, int]:
     solid = counts >= 3 if (counts >= 3).sum() >= 4 else counts > 0
     clusters = KMeans(2, n_init=20, random_state=0).fit(average[solid])
     return {int(t): int(k) for t, k in zip(tracks, clusters.predict(average), strict=True)}
+
+
+def typical_jerseys(
+    crops: list[np.ndarray], colors: np.ndarray, teams: list[int]
+) -> dict[int, np.ndarray]:
+    """For each team, a large crop whose colors are close to the team's average."""
+    chosen = {}
+    for team in sorted(set(teams)):
+        members = np.flatnonzero(np.array(teams) == team)
+        area = np.array([crops[i].shape[0] * crops[i].shape[1] for i in members])
+        large = members[area >= np.median(area)]
+        distance = np.linalg.norm(colors[large] - colors[members].mean(axis=0), axis=1)
+        chosen[team] = crops[large[distance.argmin()]]
+    return chosen

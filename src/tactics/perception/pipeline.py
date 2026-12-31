@@ -21,7 +21,7 @@ from tactics.perception.court import (
     smooth_fits,
 )
 from tactics.perception.shots import find_cuts, shot_ids
-from tactics.perception.teams import assign_teams, jersey_colors, jersey_crop
+from tactics.perception.teams import assign_teams, jersey_colors, jersey_crop, typical_jerseys
 from tactics.perception.track import Tracklet, ball_handler, relink, resample, steady_handler
 from tactics.tracking.schema import FPS, UNKNOWN, CourtTracks
 
@@ -52,6 +52,7 @@ class Analysis:
     fits: list[CourtFit | None]
     player_of: dict[int, int]  # tracker id -> player index in `tracks`
     timings: dict[str, float] = field(default_factory=dict)
+    jerseys: dict[int, np.ndarray] = field(default_factory=dict)  # team -> example RGB crop
 
 
 def video_info(path: Path) -> tuple[float, int]:
@@ -173,9 +174,11 @@ def analyze(
             "No basketball court was found. Use footage from the main sideline broadcast camera."
         )
     with timed("teams"):
-        teams = assign_teams(crop_ids, jersey_colors(crops)) if crops else {}
+        colors = jersey_colors(crops) if crops else np.empty((0, 1))
+        teams = assign_teams(crop_ids, colors) if crops else {}
+        jerseys = typical_jerseys(crops, colors, [teams[i] for i in crop_ids])
     tracks, player_of = _to_court_tracks(observations, fits, teams)
-    return Analysis(tracks, observations, fits, player_of, dict(timings))
+    return Analysis(tracks, observations, fits, player_of, dict(timings), jerseys)
 
 
 def _feet(boxes: np.ndarray) -> np.ndarray:

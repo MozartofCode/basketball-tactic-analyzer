@@ -16,6 +16,8 @@ dependencies = [
     "supervision>=0.34.4",
     "trackers>=2.7.2",
     "ultralytics>=8.4.268",
+    "fastapi>=0.170.8",
+    "uvicorn>=0.58.0",
 ]
 
 [build-system]
@@ -33,6 +35,7 @@ line-length = 100
 
 [dependency-groups]
 dev = [
+    "httpx>=0.29.0",
     "pytest>=9.2.0",
     "ruff>=0.17.8",
 ]

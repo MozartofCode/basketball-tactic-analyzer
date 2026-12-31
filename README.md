@@ -17,8 +17,11 @@ Each play clip shows:
 - the play's name and the model's confidence
 - a top-down court map
 
-**Status:** works from the command line on short broadcast clips. There is no web app yet, and
-accuracy on real broadcasts has not been measured against human labels.
+In the web app you upload a video, see each team's plays drawn as X's-and-O's diagrams from the
+players' real movement, and click one to watch its clip.
+
+**Status:** the web app runs on your own computer. Accuracy on real broadcasts has not been measured
+against human labels.
 
 ## How it works
 
@@ -32,10 +35,12 @@ accuracy on real broadcasts has not been measured against human labels.
 6. Score every 4-second window with a small transformer and merge the scores into plays
    (`plays/model.py`, `events.py`).
 7. Work out who ran the play and draw it on the video (`plays/roles.py`, `perception/highlight.py`).
+8. Serve it: FastAPI and SQLite, one background process that analyzes videos in turn, and a React
+   page (`api/`, `web/`).
 
 ## Setup
 
-Needs [uv](https://docs.astral.sh/uv/) and ffmpeg. No accounts or API keys. Trained weights are not
+Needs [uv](https://docs.astral.sh/uv/), ffmpeg and Node.js. No accounts or API keys. Trained weights are not
 included, so train them first. Everything ran on an Apple M5 Pro with 24 GB of memory.
 
 ```bash
@@ -47,14 +52,24 @@ uv run python scripts/prepare_tracking.py             # NBA position data, sever
 uv run python -m tactics.plays.train --games 250 --epochs 8
 ```
 
-Then analyze a clip:
+Then build the pages once and start the app:
 
 ```bash
-uv run python scripts/analyze_clip.py my_clip.mp4
+npm --prefix web ci
+npm --prefix web run build
+uv run python -m tactics.api
 ```
 
-It lists the plays and writes the highlighted clips, the raw results and a side-by-side check video
-to `outputs/`. Use footage from the main sideline camera that you have the right to use.
+Open http://localhost:8000. It takes MP4, MOV, M4V, MKV and WebM videos up to 15 minutes and 3 GB,
+filmed from the main sideline camera, that you have the right to use. A video of
+4 minutes 46 seconds took just under 3 minutes on the M5 Pro. Videos and clips stay in `data/games/`
+on your computer until you delete them in the app. The app has no login and only accepts
+connections from the same computer.
+
+To work on the pages, run `npm --prefix web run dev` next to the server.
+
+Without the app, `uv run python scripts/analyze_clip.py my_clip.mp4` lists the plays and writes the
+highlighted clips, the raw results and a side-by-side check video to `outputs/`.
 
 `uv run pytest` runs the tests. `scripts/evaluate_detectors.py court|players` scores the detectors
 and `scripts/benchmark.py` measures speed.
@@ -107,6 +122,7 @@ these clips were also used to fix problems in the pipeline.
 - Isolation is the weakest play: about half of its detections are wrong even in the test above.
 - The ball is often hidden, so who has it is partly inferred from how the teams are spaced.
 - The player detector learned from only three games, all involving the Celtics.
+- Blurry footage costs plays: squeezing one test video to 1.5 Mbps lost two of its three plays.
 - Close-ups, replays and unusual camera angles are skipped.
 
 ## Data

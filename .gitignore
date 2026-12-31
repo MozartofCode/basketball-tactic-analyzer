@@ -15,3 +15,5 @@ outputs/
 *.mov
 *.7z
 *.parquet
+node_modules/
+web/dist/

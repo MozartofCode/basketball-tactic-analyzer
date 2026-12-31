@@ -2,6 +2,8 @@
 
 import subprocess
 from bisect import bisect_right
+from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 
 import cv2
@@ -15,53 +17,85 @@ TEAM = {0: (235, 160, 60), 1: (80, 80, 235), -1: (170, 170, 170)}  # BGR
 ROLE = [(0, 215, 255), (255, 90, 220)]  # first and second role of a play
 INK, PAPER = (25, 25, 25), (255, 255, 255)
 OUTPUT_FPS, HEIGHT, TRAIL_SECONDS = 30, 720, 2.5
+MARGIN_SECONDS = 1.0
 
 
 def play_name(play: str) -> str:
     return play.replace("_", " ").capitalize()
 
 
-def write_highlights(video: Path, analysis: Analysis, plays: list[dict], folder: Path) -> list[Path]:
-    """One annotated clip per play, starting and ending a second around it."""
-    paths = []
+def clip_start(play: dict) -> float:
+    return max(0.0, play["start"] - MARGIN_SECONDS)
+
+
+def write_highlights(
+    video: Path, analysis: Analysis, plays: list[dict], folder: Path,
+    progress: Callable[[float], None] | None = None,
+) -> list[Path]:  # fmt: skip
+    """One annotated clip per play, starting and ending a second around it.
+
+    Everything is written in a single pass over the video, since plays can overlap and seeking
+    inside compressed video is not exact.
+    """
+    fps, _ = video_info(video)
+    step = max(1, round(fps / OUTPUT_FPS))
+    end = analysis.observations[-1].time
+    folder.mkdir(parents=True, exist_ok=True)
+    clips = []
     for i, play in enumerate(plays, 1):
         path = folder / f"{i:02d}_{play['play']}_team{play['team'] + 1}.mp4"
-        annotate(video, analysis, [play], path, play["start"] - 1.0, play["end"] + 1.0)
-        paths.append(path)
-    return paths
-
-
-def annotate(
-    video: Path, analysis: Analysis, plays: list[dict], output: Path,
-    start: float = 0.0, end: float | None = None,
-) -> None:  # fmt: skip
-    fps, _ = video_info(video)
-    start = max(0.0, start)
-    last = analysis.observations[-1].time
-    end = last if end is None else min(end, last)
-    step = max(1, round(fps / OUTPUT_FPS))
-    first = round(start * fps)
-    output.parent.mkdir(parents=True, exist_ok=True)
-    capture = cv2.VideoCapture(str(video))
-    artist, encoder, number = _Artist(analysis, plays), None, 0
+        first, last = round(clip_start(play) * fps), int(min(play["end"] + MARGIN_SECONDS, end) * fps)
+        clips.append(_Clip(path, first, last, _Artist(analysis, [play])))
+    final = max((c.last for c in clips), default=-1)
+    capture, number = cv2.VideoCapture(str(video)), 0
     try:
-        while number <= end * fps and capture.grab():
-            if number >= first and (number - first) % step == 0:
+        while number <= final and capture.grab():
+            wanted = [
+                c for c in clips if c.first <= number <= c.last and (number - c.first) % step == 0
+            ]
+            if wanted:
                 ok, frame = capture.retrieve()
                 if not ok:
                     break
-                picture = artist.draw(frame, number / fps)
-                if encoder is None:
-                    size = (picture.shape[1], picture.shape[0])
-                    encoder = _encoder(video, output, size, fps / step, first / fps)
-                encoder.stdin.write(picture.tobytes())
+                for clip in wanted:
+                    picture = clip.artist.draw(frame, number / fps)
+                    if clip.encoder is None:
+                        size = (picture.shape[1], picture.shape[0])
+                        clip.encoder = _encoder(
+                            video, clip.path, size, fps / step, clip.first / fps
+                        )
+                    clip.encoder.stdin.write(picture.tobytes())
+            for clip in clips:
+                if clip.encoder and number >= clip.last:
+                    clip.finish()
+            if progress and number % 30 == 0:
+                progress(number / final)
             number += 1
+        for clip in clips:
+            clip.finish()
     finally:
         capture.release()
-        if encoder:
+        for clip in clips:
+            if clip.encoder:
+                clip.encoder.kill()
+                clip.encoder.wait()
+    return [c.path for c in clips]
+
+
+@dataclass
+class _Clip:
+    path: Path
+    first: int  # source frames
+    last: int
+    artist: "_Artist"
+    encoder: subprocess.Popen | None = None
+
+    def finish(self) -> None:
+        if self.encoder:
+            encoder, self.encoder = self.encoder, None
             encoder.stdin.close()
             if encoder.wait() != 0:
-                raise RuntimeError(f"ffmpeg could not write {output.name}")
+                raise RuntimeError(f"ffmpeg could not write {self.path.name}")
 
 
 class _Artist:
