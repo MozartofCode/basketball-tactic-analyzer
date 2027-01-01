@@ -81,6 +81,21 @@ button { cursor: pointer; }
 @media (max-width: 44rem) { .promises { grid-template-columns: 1fr; } }
 .drop .progress { width: min(24rem, 75vw); padding: 0.5rem; background: var(--sheet); }
 
+/* The wait while a video is analyzed */
+.loading { display: grid; justify-items: center; gap: 0.5rem; padding-block: clamp(2rem, 8vh, 5rem); text-align: center; }
+.ring { position: relative; width: min(16rem, 70vw); aspect-ratio: 1; margin-bottom: 1.25rem; }
+.ring svg { width: 100%; height: 100%; overflow: visible; }
+.ring circle { fill: none; stroke-width: 7; }
+.ring .track { stroke: var(--sheet); }
+.ring .fill { stroke: var(--green); stroke-linecap: round; transform: rotate(-90deg); transform-origin: 60px 60px; transition: stroke-dashoffset 0.9s ease-out; filter: drop-shadow(0 0 5px rgb(21 122 74 / 0.45)); }
+.ring .orbit { transform-origin: 60px 60px; animation: orbit 2.2s linear infinite; }
+.ring .orbit circle { fill: var(--ink); stroke: var(--board); stroke-width: 1.5; }
+.ring b { position: absolute; inset: 0; display: grid; place-content: center; grid-auto-flow: column; align-items: baseline; font: 850 clamp(3.5rem, 16vw, 5rem)/1 var(--title); font-variant-numeric: tabular-nums; }
+.ring b small { font-size: 0.4em; }
+.loading .step { min-height: 1.6em; font-size: 1.25rem; font-weight: 650; animation: step 2.5s ease both; }
+.loading h1 { font: 400 1rem/1.4 inherit; color: var(--faint); overflow-wrap: anywhere; }
+@keyframes orbit { to { transform: rotate(360deg); } }
+@keyframes step { 0% { opacity: 0; transform: translateY(0.5rem); } 14%, 86% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-0.5rem); } }
 .progress { display: flex; flex-wrap: wrap; justify-content: space-between; width: 100%; font-variant-numeric: tabular-nums; }
 .progress > div { flex: 0 0 100%; height: 0.75rem; margin-top: 0.4rem; background: var(--sheet); border: 2px solid var(--ink); border-radius: 3px; }
 .progress > div > div { height: 100%; background: var(--green); transition: width 0.4s linear; }

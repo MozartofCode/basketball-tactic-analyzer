@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { clock, deleteGame, getGame, PLAY_NAMES, sharePlay, type Game, type Play } from "./api";
+import { clock, getGame, PLAY_NAMES, sharePlay, type Game, type Play } from "./api";
 import { Diagram } from "./Diagram";
-import { Progress } from "./Videos";
 
 export function GamePage({ id }: { id: string }) {
   const [game, setGame] = useState<Game | null>(null);
@@ -37,18 +36,10 @@ export function GamePage({ id }: { id: string }) {
   if (game.status === "done" && game.plays!.length > 0) {
     return <Playbook game={game} />;
   }
+  if (waiting) return <Loading game={game} error={error} />;
   return (
     <main className="narrow">
       <h1>{game.name}</h1>
-      {waiting && (
-        <>
-          <Progress
-            label={game.status === "queued" ? "Waiting to start" : game.stage || "Starting"}
-            share={game.progress}
-          />
-          <p>You can leave this page. The analysis keeps going while the app is running.</p>
-        </>
-      )}
       {game.status === "failed" && <p className="error" role="alert">{game.error}</p>}
       {game.status === "done" && (
         <p>
@@ -57,7 +48,51 @@ export function GamePage({ id }: { id: string }) {
         </p>
       )}
       {!waiting && <a className="primary" href="#/analyze">Try another video</a>}
-      {!game.example && <Remove game={game} />}
+      {error && <p className="error" role="alert">{error}</p>}
+    </main>
+  );
+}
+
+const STEPS = [
+  "Finding camera cuts",
+  "Tracking all ten players",
+  "Mapping the court",
+  "Working out who has the ball",
+  "Telling the teams apart",
+  "Spotting screens and handoffs",
+  "Cutting the clips",
+  "Drawing the plays",
+];
+const AROUND = 2 * Math.PI * 52;
+
+/** The wait while a video is analyzed: a ring that fills, and a line that names what the app does. */
+function Loading({ game, error }: { game: Game; error: string }) {
+  const [step, setStep] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => setStep((n) => (n + 1) % STEPS.length), 2500);
+    return () => clearInterval(timer);
+  }, []);
+  const share = game.status === "queued" ? 0 : Math.min(Math.max(game.progress, 0), 1);
+  return (
+    <main className="loading">
+      <div
+        className="ring"
+        role="progressbar"
+        aria-label={`Analyzing ${game.name}`}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(share * 100)}
+        aria-valuetext={game.status === "queued" ? "Waiting to start" : game.stage || "Starting"}
+      >
+        <svg viewBox="0 0 120 120" aria-hidden="true">
+          <circle className="track" cx="60" cy="60" r="52" />
+          <circle className="fill" cx="60" cy="60" r="52" strokeDasharray={AROUND} strokeDashoffset={AROUND * (1 - share)} />
+          <g className="orbit"><circle cx="60" cy="8" r="3.2" /></g>
+        </svg>
+        <b>{Math.round(share * 100)}<small>%</small></b>
+      </div>
+      <p className="step" key={step} aria-hidden="true">{STEPS[step]}</p>
+      <h1>{game.name}</h1>
       {error && <p className="error" role="alert">{error}</p>}
     </main>
   );
@@ -133,7 +168,6 @@ function Playbook({ game }: { game: Game }) {
             </ul>
           </section>
         ))}
-        {!game.example && <Remove game={game} />}
       </div>
     </main>
   );
@@ -162,23 +196,3 @@ function Share({ play, game }: { play: Play; game: string }) {
   );
 }
 
-/** Uploads go away after a day; this removes one straight away. */
-function Remove({ game }: { game: Game }) {
-  const [error, setError] = useState("");
-  async function remove() {
-    if (!confirm(`Delete "${game.name}" and its clips now? This can't be undone.`)) return;
-    try {
-      await deleteGame(game.id);
-      location.hash = "#/analyze";
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  }
-  return (
-    <p className="note">
-      This video and its clips are deleted automatically 24 hours after it was added.{" "}
-      <button className="quiet" onClick={remove}>Delete it now</button>
-      {error && <span className="error" role="alert"> {error}</span>}
-    </p>
-  );
-}

@@ -33,7 +33,6 @@ export function Privacy() {
       <ul>
         <li>A video you add is sent to the computer that runs the app, so it can be analyzed there.</li>
         <li>The video and the clips cut from it are deleted automatically 24 hours after you add it.</li>
-        <li>You can delete them sooner with the Delete button on the video's page.</li>
         <li>
           There is no list of uploads. A video's page can be opened only with its link, which is long
           and random. Anyone you give the link to can watch the clips until they are deleted.
