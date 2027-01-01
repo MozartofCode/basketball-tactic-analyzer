@@ -158,7 +158,7 @@ function Playbook({ game, onChange }: { game: Game; onChange: (game: Game) => vo
             </ul>
           </section>
         ))}
-        <p className="note">Click a play to watch it. The app misses many plays and gets some wrong.</p>
+        <p className="note">Click a play to watch it.</p>
         {!game.example && <Remove game={game} />}
       </div>
       <Summary game={game} />
@@ -225,11 +225,6 @@ function Summary({ game }: { game: Game }) {
       ))}
       <p>
         <a className="primary" href={`#/report/${game.id}`}>Open the coach report</a>
-      </p>
-      <p className="note">
-        The report adds where plays start, outcomes, pick-and-roll defense, notes and a film
-        session. These count only what the app found. It misses many plays, so read them as a rough picture,
-        not a full scouting report.
       </p>
     </section>
   );

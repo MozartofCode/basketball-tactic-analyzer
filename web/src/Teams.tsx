@@ -236,8 +236,7 @@ function TeamPage({ team, examples }: { team: Team; examples: Game[] | null }) {
         </p>
       )}
       <p className="note">
-        Each clip shows both teams, and the plays are from either one. The app misses many plays and
-        gets some wrong. Footage: BARD dataset, CC BY 4.0 (<a href="#/credits">credits</a>).
+        Footage: BARD dataset, CC BY 4.0 (<a href="#/credits">credits</a>).
       </p>
     </>
   );
