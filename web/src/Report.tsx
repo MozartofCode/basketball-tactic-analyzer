@@ -89,8 +89,6 @@ export function Report({ id }: { id: string }) {
     while (starts.some((other) => Math.hypot(other.at[0] - at[0], other.at[1] - at[1]) < 3)) at[0] += 3.4;
     starts.push({ play, at });
   }
-  const sides = [0, 0, 0]; // left of the lane, in line with it, right of it
-  for (const { at } of starts) sides[at[0] < 17 ? 0 : at[0] > 33 ? 2 : 1]++;
 
   function tag(play: Play, tags: Tags) {
     const swap = (next: Play) => setGame((g) => g && { ...g, plays: g.plays!.map((p) => (p.id === next.id ? next : p)) });
@@ -166,11 +164,6 @@ export function Report({ id }: { id: string }) {
                     <li key={play}><i style={{ background: COLORS[play] }} />{named(play)}</li>
                   ))}
                 </ul>
-                <dl className="stats small">
-                  {["Left", "Middle", "Right"].map((side, i) => (
-                    <div key={side}><dt>{sides[i]}</dt><dd>{side}</dd></div>
-                  ))}
-                </dl>
               </div>
             </section>
 
