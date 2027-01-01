@@ -24,7 +24,8 @@ of the plays it reported were right (19 of 31). The answers it was compared with
 
 The trained models are not in this repository, so [train them](#train-the-models) before the first
 start. Use videos you have the right to use, filmed from the main sideline camera, up to 15 minutes.
-A video of 4 minutes 46 seconds took just under 3 minutes on an Apple M5 Pro. Everything stays on
+A 10-minute video takes about 3 minutes on an Apple M5 Pro, half of what it took before the
+detectors ran in half precision and the clips were written side by side. Everything stays on
 your computer.
 
 ## How it works
@@ -57,11 +58,11 @@ can learn from NBA position data instead of thousands of hand-labelled videos.
 | Pick and roll | 28 | 10 | 1 | 0.51 |
 | Handoff | 8 | 2 | 1 | 0.36 |
 | Isolation | 8 | 3 | 3 | 0.43 |
-| Post-up | 0 | 0 | 1 | n/a |
-| Off-ball screen | 10 | 4 | 6 | 0.40 |
+| Post-up | 0 | 0 | 2 | n/a |
+| Off-ball screen | 10 | 4 | 5 | 0.42 |
 | All | 54 | 19 (35%) | 12 | 0.45 |
 
-The likely range is 21% to 51% for plays found and 39% to 83% for reports that were right. The team
+The likely range is 21% to 51% for plays found and 43% to 78% for reports that were right. The team
 was right for every play found.
 
 **Who labeled the plays.** AI reviewers (Claude) did, from still frames at three per second, without
