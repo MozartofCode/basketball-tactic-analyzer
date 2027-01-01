@@ -196,9 +196,6 @@ kbd { display: inline-block; min-width: 1.6rem; padding: 0 0.35rem; border: 1px 
 .about p { margin-top: 0.4rem; font-size: 1.125rem; }
 .about a { display: inline-block; margin-top: 0.7rem; color: var(--faint); font-size: 0.9375rem; text-underline-offset: 3px; }
 .about a:hover { color: var(--ink); }
-.legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.25rem 1rem; margin-top: 0.75rem; font-size: 0.9375rem; }
-.legend li { display: flex; align-items: center; gap: 0.4rem; }
-.legend li::before { content: ""; width: 0.75rem; height: 0.75rem; border-radius: 50%; background: var(--body); }
 
 /* The 3D court */
 .scene { container-type: inline-size; display: grid; place-items: center; aspect-ratio: 1.2; perspective: 1100px; perspective-origin: 50% 10%; }

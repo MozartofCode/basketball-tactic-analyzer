@@ -83,7 +83,6 @@ function Reel({ reel }: { reel: Shown[] }) {
   const [at, setAt] = useState(0);
   const [held, setHeld] = useState(false);
   const shown = reel.length > 0 ? reel[at % reel.length] : undefined;
-  const roles = shown ? shown.play.diagram.filter((p) => p.role) : [];
   return (
     <div
       className={`reel${held ? " held" : ""}`}
@@ -106,13 +105,6 @@ function Reel({ reel }: { reel: Shown[] }) {
           <div className="about" aria-live="polite" key={shown.play.id}>
             <h2>{PLAY_NAMES[shown.play.play]}</h2>
             <p>{PLAY_NOTES[shown.play.play]}</p>
-            <ul className="legend">
-              {roles.slice(0, 2).map((p, i) => (
-                <li key={i} className={`role-${i}`}>{p.role}</li>
-              ))}
-              <li className="mate">Teammates</li>
-              <li className="guard">Defenders</li>
-            </ul>
             <a href={`#/${shown.game.id}`}>
               Watch this one in {shown.game.name.replace(/, set \d+$/, "")}
             </a>
