@@ -181,7 +181,18 @@ kbd { display: inline-block; min-width: 1.6rem; padding: 0 0.35rem; border: 1px 
 .landing h3 { font-size: 1.625rem; }
 .hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(18rem, 1fr); gap: clamp(1.5rem, 4vw, 4rem); align-items: center; margin-top: clamp(0.5rem, 3vw, 2rem) !important; }
 .hero h1 { font-size: clamp(3.25rem, 8.5vw, 6.75rem); font-weight: 850; line-height: 0.88; }
-.hero .lead { margin: 1.5rem 0; }
+.hero .lead { max-width: 34rem; margin: 1.5rem 0 1.75rem; font-size: clamp(1.125rem, 1.6vw, 1.3125rem); line-height: 1.5; }
+.eyebrow { display: inline-flex; align-items: center; gap: 0.55rem; margin-bottom: 1.1rem; padding: 0.3rem 0.85rem 0.3rem 0.7rem; background: var(--sheet); border-radius: 999px; font-size: 0.9375rem; font-weight: 600; }
+.eyebrow i { width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--green); }
+.mark-up { color: var(--green); background: linear-gradient(#bfe6cf, #bfe6cf) no-repeat 0 86% / 100% 0.2em; }
+.big { display: inline-flex; align-items: center; gap: 0.6rem; padding: 0.9rem 1.6rem; font-size: 1.125rem; transition: transform 0.18s, box-shadow 0.18s, background 0.18s, color 0.18s; }
+.second.big { padding: calc(0.9rem - 2px) 1.6rem; }
+.big:hover { transform: translateY(-3px); box-shadow: 0 1rem 1.5rem -0.75rem rgb(23 35 60 / 0.5); }
+.big svg, .trust svg { flex: none; width: 1.2rem; height: 1.2rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.18s; }
+.big:hover svg { transform: translateX(4px); }
+.trust { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
+.trust li { display: flex; align-items: center; gap: 0.4rem; padding: 0.3rem 0.8rem 0.3rem 0.55rem; border: 1px solid var(--line); border-radius: 999px; font-size: 0.9375rem; }
+.trust svg { width: 1rem; height: 1rem; color: var(--green); stroke-width: 2.6; }
 .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem; }
 .second { display: inline-block; padding: calc(0.7rem - 2px) 1.4rem; border: 2px solid var(--ink); border-radius: 6px; font-weight: 650; text-decoration: none; }
 .second:hover { background: var(--ink); color: #fff; }
@@ -227,7 +238,14 @@ kbd { display: inline-block; min-width: 1.6rem; padding: 0 0.35rem; border: 1px 
   main { animation: rise 0.45s ease-out both; }
   .hero h1 > span { display: inline-block; overflow: hidden; padding-bottom: 0.08em; margin-bottom: -0.08em; vertical-align: top; white-space: pre; }
   .hero h1 > span > span { display: inline-block; animation: word 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: calc(var(--i) * 70ms); }
-  .hero .lead, .hero .actions, .hero .note { animation: rise 0.6s 0.5s ease-out both; }
+  .hero .lead, .hero .actions { animation: rise 0.6s 0.5s ease-out both; }
+  .eyebrow { animation: rise 0.5s ease-out both; }
+  .eyebrow i { animation: pulse 1.8s ease-out infinite; }
+  .mark-up { background-size: 0 0.2em; animation: word 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both, swipe 0.6s 1s ease-out forwards !important; }
+  .trust li { animation: rise 0.5s ease-out both; }
+  .trust li:nth-child(1) { animation-delay: 0.8s; }
+  .trust li:nth-child(2) { animation-delay: 0.92s; }
+  .trust li:nth-child(3) { animation-delay: 1.04s; }
   .reel { animation: rise 0.8s 0.2s ease-out both; }
   .tabs i { animation: fill 5.5s linear both; }
   .reel.held .tabs i { animation-play-state: paused; }
@@ -246,6 +264,8 @@ kbd { display: inline-block; min-width: 1.6rem; padding: 0 0.35rem; border: 1px 
   .slot[aria-current] .badge { animation: float 3.2s ease-in-out infinite alternate; }
 }
 @keyframes fill { from { transform: scaleX(0); } }
+@keyframes swipe { to { background-size: 100% 0.2em; } }
+@keyframes pulse { from { box-shadow: 0 0 0 0 rgb(21 122 74 / 0.5); } to { box-shadow: 0 0 0 0.6rem rgb(21 122 74 / 0); } }
 @keyframes rise { from { opacity: 0; transform: translateY(1.25rem); } }
 @keyframes word { from { opacity: 0; transform: translateY(105%); } }
 @keyframes deal { from { opacity: 0; transform: perspective(45rem) translateY(2rem) rotateX(-40deg); } to { opacity: 1; } }

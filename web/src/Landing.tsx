@@ -22,20 +22,34 @@ export function Landing() {
     <main className="landing">
       <section className="hero">
         <div>
-          <h1 aria-label="See the plays each team ran">
-            {"See the plays each team ran".split(" ").map((word, i) => (
-              <span key={i} aria-hidden="true"><span style={order(i)}>{word}</span> </span>
+          <p className="eyebrow"><i aria-hidden="true" /> Basketball play finder · free and open source</p>
+          <h1 aria-label="Turn game film into a playbook">
+            {"Turn game film into a playbook".split(" ").map((word, i, all) => (
+              <span key={i} aria-hidden="true">
+                <span style={order(i)} className={i === all.length - 1 ? "mark-up" : undefined}>{word}</span>{" "}
+              </span>
             ))}
           </h1>
           <p className="lead">
-            Add broadcast footage of a basketball game. Get every pick and roll, handoff, isolation,
-            post-up and off-ball screen as its own clip, drawn the way a coach would draw it.
+            Drop in a broadcast clip. Hoop Lens follows all ten players, spots every pick and roll,
+            handoff, isolation, post-up and off-ball screen, and hands each one back as its own clip
+            with the play drawn on it.
           </p>
           <p className="actions">
-            <a className="primary" href="#/analyze">Analyze a video</a>
-            <a className="second" href="#/teams">Browse 30 teams</a>
+            <a className="primary big" href="#/analyze">
+              Analyze a video
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5" /></svg>
+            </a>
+            <a className="second big" href="#/teams">Browse 30 teams</a>
           </p>
-          <p className="note">Runs on this computer. Your videos never leave it.</p>
+          <ul className="trust">
+            {["No sign-up", "No tracking", "Your video is deleted after 24 hours"].map((promise) => (
+              <li key={promise}>
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-8" /></svg>
+                {promise}
+              </li>
+            ))}
+          </ul>
         </div>
         <Reel reel={reel} />
       </section>
