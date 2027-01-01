@@ -7,7 +7,6 @@ import { GamePage } from "./GamePage";
 import { Landing } from "./Landing";
 import { Credits, Footer, Privacy, Terms } from "./Legal";
 import { LabelPage } from "./LabelPage";
-import { Search } from "./Search";
 import { Teams } from "./Teams";
 import { Training } from "./Training";
 import { Analyze } from "./Videos";
@@ -29,11 +28,6 @@ function App() {
     <>
       <nav className="top" aria-label="Main">
         <a className="brand" href="#/">Hoop Lens</a>
-        <Search />
-        <a className="upload" href="#/analyze" aria-current={id === "analyze" ? "page" : undefined}>
-          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 13V3M6 7l4-4 4 4M3 13v4h14v-4" /></svg>
-          Upload
-        </a>
       </nav>
       <Page key={id.startsWith("teams") ? "teams" : id} id={id} />
       <Footer />
