@@ -53,13 +53,6 @@ export function Landing() {
         <Reel reel={reel} />
       </section>
 
-      <dl className="figures">
-        <div><dt><Count value={TEAMS.length} /></dt><dd>NBA teams</dd></div>
-        <div><dt><Count value={examples?.length ?? 0} /></dt><dd>Game clips</dd></div>
-        <div><dt><Count value={all.length} /></dt><dd>Plays found</dd></div>
-        <div><dt><Count value={Object.keys(PLAY_NAMES).length} /></dt><dd>Play types</dd></div>
-      </dl>
-
       <Reveal>
         <h2>How It Works</h2>
         <ol className="steps">
@@ -77,6 +70,13 @@ export function Landing() {
           </li>
         </ol>
       </Reveal>
+
+      <dl className="figures">
+        <div><dt><Count value={TEAMS.length} /></dt><dd>NBA teams</dd></div>
+        <div><dt><Count value={examples?.length ?? 0} /></dt><dd>Game clips</dd></div>
+        <div><dt><Count value={all.length} /></dt><dd>Plays found</dd></div>
+        <div><dt><Count value={Object.keys(PLAY_NAMES).length} /></dt><dd>Play types</dd></div>
+      </dl>
     </main>
   );
 }
