@@ -366,6 +366,8 @@ button.second:disabled { opacity: 0.4; cursor: default; }
 .coach > * { min-width: 0; }
 .coach h1 { margin: 0.5rem 0 0.25rem; font-size: clamp(3rem, 8vw, 5rem); font-weight: 850; line-height: 0.9; }
 .coach .lead { margin: 0; }
+.coach .key { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; margin: 0.75rem 0; padding: 0; list-style: none; font-size: 0.9375rem; }
+.coach .key i { display: inline-block; width: 0.7rem; height: 0.7rem; margin-right: 0.4rem; border-radius: 50%; }
 .coach .top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem; }
 .coach h2 { margin-bottom: 1rem; font-size: 1.75rem; font-weight: 850; }
 .panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1.25rem; }

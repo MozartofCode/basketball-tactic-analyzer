@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { clock, getGame, PLAY_NAMES, tagPlay, type Game, type Path, type Play, type Tags } from "./api";
+import { clock, getGame, PLAY_NAMES, tagPlay, type Game, type Play, type Tags } from "./api";
 import { Court, Diagram, place } from "./Diagram";
 
 type Point = [number, number];
@@ -13,13 +13,6 @@ const OUTCOMES: Record<string, string> = {
   nothing: "No shot",
 };
 const POINTS: Record<string, number> = { made2: 2, made3: 3 };
-const COVERAGES: Record<string, string> = {
-  switch: "Switch",
-  drop: "Drop",
-  hedge: "Hedge",
-  trap: "Trap",
-  under: "Under",
-};
 const COLORS: Record<string, string> = {
   pick_and_roll: "#17233c",
   handoff: "#a01f8b",
@@ -27,45 +20,7 @@ const COLORS: Record<string, string> = {
   post_up: "#157a4a",
   off_ball_screen: "#1a6fb0",
 };
-const RATE = 5; // points a second in a play's paths
-const BASKET: Point = [5.25, 25];
-
 const named = (play: string) => PLAY_NAMES[play] ?? play;
-const gap = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-const when = (path: Path, step: number) =>
-  path.points[Math.min(Math.max(step - (path.from ?? 0), 0), path.points.length - 1)];
-
-/**
- * How the defense seems to have played a pick and roll, from where the two defenders went.
- * A rule of thumb that has not been checked against labeled games, so it is shown as a guess.
- */
-function guess(play: Play): string {
-  if (play.play !== "pick_and_roll") return "";
-  const [handler, screener] = play.diagram.filter((p) => p.role);
-  const defenders = play.diagram.filter((p) => !p.offense);
-  if (!handler || !screener || screener.mark === undefined || defenders.length < 2) return "";
-  const screen = (screener.from ?? 0) + screener.mark;
-  const [before, after] = [Math.max(screen - RATE, 0), screen + 7];
-  const nearest = (target: Path, step: number, skip?: Path) =>
-    defenders
-      .filter((d) => d !== skip)
-      .reduce((best, d) =>
-        gap(when(d, step), when(target, step)) < gap(when(best, step), when(target, step)) ? d : best,
-      );
-  const onBall = nearest(handler, before);
-  const onScreener = nearest(screener, before, onBall);
-  // A switch: the screener's defender ends up guarding the ball.
-  const reach = gap(when(onScreener, after), when(handler, after));
-  if (reach < gap(when(onBall, after), when(handler, after)) && reach < gap(when(onScreener, after), when(screener, after))) {
-    return "switch";
-  }
-  // Otherwise the screener's defender either waits near the basket or comes up to the screen.
-  const sag = gap(when(screener, screen), BASKET) - gap(when(onScreener, screen), BASKET);
-  return sag > 4 ? "drop" : "hedge";
-}
-
-const covered = (play: Play) => play.coverage || guess(play);
-
 function tally(plays: Play[]) {
   const tagged = plays.filter((p) => p.outcome);
   const scored = tagged.filter((p) => p.outcome in POINTS).length;
@@ -122,11 +77,18 @@ export function Report({ id }: { id: string }) {
   const plays = game.plays;
   const mix = groups(plays, (p) => p.play);
   const shown = plays.filter((p) => (!only || p.play === only) && (!starred || p.starred));
-  const rolls = plays.filter((p) => p.play === "pick_and_roll" && covered(p));
-  const starts = plays.flatMap((p) => {
-    const main = p.diagram.find((path) => path.role);
-    return main ? [{ play: p, at: place(main.points[0] as Point) }] : [];
-  });
+  // One dot a play: where its main player started, or the middle of the offense when the drawing
+  // names no main player. Dots that would land on each other are moved apart.
+  const starts: { play: Play; at: Point }[] = [];
+  for (const play of plays) {
+    const main = play.diagram.find((path) => path.role);
+    const offense = play.diagram.filter((path) => path.offense);
+    const from = (main ? [main] : offense).map((path) => path.points[0] as Point);
+    if (!from.length) continue;
+    const at = place([0, 1].map((n) => from.reduce((sum, point) => sum + point[n], 0) / from.length) as Point);
+    while (starts.some((other) => Math.hypot(other.at[0] - at[0], other.at[1] - at[1]) < 3)) at[0] += 3.4;
+    starts.push({ play, at });
+  }
   const sides = [0, 0, 0]; // left of the lane, in line with it, right of it
   for (const { at } of starts) sides[at[0] < 17 ? 0 : at[0] > 33 ? 2 : 1]++;
 
@@ -167,15 +129,12 @@ export function Report({ id }: { id: string }) {
       </header>
 
       <>
-          <dl className="stats">
-            <div><dt>{plays.length}</dt><dd>{plays.length === 1 ? "play found" : "plays found"}</dd></div>
-            {total.tagged > 0 && (
-              <>
-                <div><dt>{total.scored}</dt><dd>scored</dd></div>
-                <div><dt>{total.each}</dt><dd>points per play</dd></div>
-              </>
-            )}
-          </dl>
+          {total.tagged > 0 && (
+            <dl className="stats">
+              <div><dt>{total.scored}</dt><dd>scored</dd></div>
+              <div><dt>{total.each}</dt><dd>points per play</dd></div>
+            </dl>
+          )}
 
           <div className="panels">
             <section className="panel">
@@ -197,9 +156,16 @@ export function Report({ id }: { id: string }) {
                 <svg className="diagram" viewBox="-1 -1 52 49" role="img" aria-label="Half court with a dot where each play started">
                   <Court />
                   {starts.map(({ play, at }) => (
-                    <circle key={play.id} className="start" cx={at[0]} cy={at[1]} r="1.6" fill={COLORS[play.play] ?? "#17233c"} />
+                    <circle key={play.id} className="start" cx={at[0]} cy={at[1]} r="1.6" fill={COLORS[play.play] ?? "#17233c"}>
+                      <title>{`${named(play.play)}, ${names[play.team]}, ${clock(play.start)}`}</title>
+                    </circle>
                   ))}
                 </svg>
+                <ul className="key">
+                  {mix.map(([play]) => (
+                    <li key={play}><i style={{ background: COLORS[play] }} />{named(play)}</li>
+                  ))}
+                </ul>
                 <dl className="stats small">
                   {["Left", "Middle", "Right"].map((side, i) => (
                     <div key={side}><dt>{sides[i]}</dt><dd>{side}</dd></div>
@@ -208,16 +174,6 @@ export function Report({ id }: { id: string }) {
               </div>
             </section>
 
-            {rolls.length > 0 && (
-              <section className="panel">
-                <h2>Pick-and-Roll Defense</h2>
-                <dl className="stats small">
-                  {groups(rolls, covered).map(([kind, list]) => (
-                    <div key={kind}><dt>{list.length}</dt><dd>{COVERAGES[kind]}</dd></div>
-                  ))}
-                </dl>
-              </section>
-            )}
           </div>
 
           <section className="panel">
@@ -257,7 +213,7 @@ export function Report({ id }: { id: string }) {
               <div className="scroll">
                 <table className="tags">
                     <thead>
-                      <tr><th>Clip</th><th>Play</th><th>Team</th><th>Outcome</th><th>Defense</th><th>Note</th><th>Star</th></tr>
+                      <tr><th>Clip</th><th>Play</th><th>Team</th><th>Outcome</th><th>Note</th><th>Star</th></tr>
                     </thead>
                     <tbody>
                       {shown.map((p) => (
@@ -275,7 +231,6 @@ export function Report({ id }: { id: string }) {
 
 function Row({ play, team, tag, watch }: { play: Play; team: string; tag: (tags: Tags) => void; watch: () => void }) {
   const [note, setNote] = useState(play.note);
-  const hint = guess(play);
   return (
     <tr>
       <td>
@@ -293,19 +248,6 @@ function Row({ play, team, tag, watch }: { play: Play; team: string; tag: (tags:
           {Object.entries(OUTCOMES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
         <span className="only-print">{OUTCOMES[play.outcome] ?? ""}</span>
-      </td>
-      <td>
-        {play.play === "pick_and_roll" && (
-          <>
-            <select className="no-print" aria-label="Pick-and-roll defense" value={play.coverage} onChange={(e) => tag({ coverage: e.target.value })}>
-              <option value="">{hint ? `${COVERAGES[hint]} (guess)` : "Not set"}</option>
-              {Object.entries(COVERAGES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            </select>
-            <span className="only-print">
-              {play.coverage ? COVERAGES[play.coverage] : hint ? `${COVERAGES[hint]} (guess)` : ""}
-            </span>
-          </>
-        )}
       </td>
       <td>
         <input
