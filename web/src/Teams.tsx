@@ -151,7 +151,9 @@ function TeamPage({ team, examples }: { team: Team; examples: Game[] | null }) {
   const [only, setOnly] = useState<string | null>(null);
   const at = TEAMS.indexOf(team);
   const [before, after] = [TEAMS[(at + TEAMS.length - 1) % TEAMS.length], TEAMS[(at + 1) % TEAMS.length]];
-  const clips = useMemo(() => (examples ? examplesFor(team.code, examples) : []), [team, examples]);
+  const games = useMemo(() => (examples ? examplesFor(team.code, examples) : []), [team, examples]);
+  // Only the videos where this team ran something, or that are still being analyzed.
+  const clips = games.filter((g) => g.plays!.length > 0 || g.status === "queued" || g.status === "running");
   const counts = new Map<string, number>();
   for (const p of clips.flatMap((g) => g.plays!)) counts.set(p.play, (counts.get(p.play) ?? 0) + 1);
   const total = [...counts.values()].reduce((a, b) => a + b, 0);
@@ -227,10 +229,13 @@ function TeamPage({ team, examples }: { team: Team; examples: Game[] | null }) {
           <li key={game.id} style={order(i)}><Card game={game} team={team} only={only} /></li>
         ))}
       </ul>
-      {examples && clips.length === 0 && (
+      {examples && games.length === 0 && (
         <p className="note">
           No examples yet. Run <code>uv run python scripts/add_example_videos.py</code> to add them.
         </p>
+      )}
+      {games.length > 0 && clips.length === 0 && (
+        <p className="note">No {team.name} plays found in their example videos yet.</p>
       )}
     </>
   );

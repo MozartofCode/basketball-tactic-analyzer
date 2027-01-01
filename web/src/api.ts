@@ -77,6 +77,7 @@ export type Game = {
   example?: number;
   away?: string;
   home?: string;
+  team0?: string; // the NBA team the app tracks as team 0, when known
   play_count?: number;
   plays?: Play[];
   labels?: Label[];

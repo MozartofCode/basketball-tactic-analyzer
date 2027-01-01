@@ -47,6 +47,19 @@ def plan(folders: list[str], tested: set[str]) -> list[tuple[str, int]]:
     return [(f, part) for f in folders for part in parts[f]]
 
 
+def sides(game: dict, first: str | None) -> dict:
+    """Which real team is the app's first team, and both teams' names unless someone renamed them.
+
+    docs/example_teams.json was read by eye from the shirts in the analysis these videos have now,
+    so a video that is analyzed again has to be checked again.
+    """
+    if not first or game["status"] != "done":
+        return {}
+    second = game["home"] if first == game["away"] else game["away"]
+    names = {"team_a": NAMES[first]} if game["team_a"] == "Team 1" else {}
+    return {"team0": first} | names | ({"team_b": NAMES[second]} if game["team_b"] == "Team 2" else {})
+
+
 def clips_for(numbers: list[int], part: int) -> list[int]:
     """Four clips spread over the first part of the game, different for every part."""
     return [min((n for n in numbers if n >= start), default=numbers[-1])
@@ -63,6 +76,7 @@ def main():
     tested_titles = set(json.loads(Path("docs/ai_labels.json").read_text())["first"])
     tested = {f for f in available if title(Path(f)) in tested_titles}
     known = {g["name"]: g for g in store.games() if g["example"]}
+    first = json.loads(Path("docs/example_teams.json").read_text())
     wanted = plan(sorted(available), tested)
     for number, (folder, part) in enumerate(wanted, 1):
         away, _, home = folder.split("-")[:3]
@@ -71,7 +85,8 @@ def main():
             f", set {part - first + 1}" if part > first else ""
         )
         if name in known:
-            store.update(known[name]["id"], away=away, home=home)
+            game = known[name] | {"away": away, "home": home}
+            store.update(game["id"], away=away, home=home, **sides(game, first.get(name)))
             continue
         game = store.new_id()
         target = store.folder(game) / "source.mp4"

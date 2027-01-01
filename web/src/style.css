@@ -112,9 +112,6 @@ form button:hover { background: var(--ink); color: #fff; }
 .ends { display: flex; justify-content: space-between; color: var(--faint); font-size: 0.9375rem; font-variant-numeric: tabular-nums; }
 
 .teams { display: grid; gap: 1rem; }
-.rename { justify-self: start; }
-.edge-0 { border-color: var(--team-0) !important; }
-.edge-1 { border-color: var(--team-1) !important; }
 form { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 form input { width: 12rem; padding: 0.4rem 0.6rem; background: var(--sheet); border: 2px solid var(--ink); border-radius: 6px; }
 .group { padding: 0.75rem 0 1rem; border-top: 1px solid var(--line); }
@@ -158,7 +155,13 @@ tbody th { font-weight: 650; }
 .sides button:hover, .marks button:hover, .speeds button:hover { border-color: var(--line); }
 .sides button[aria-pressed="true"], .marks button[aria-pressed="true"], .speeds button[aria-pressed="true"] { border-color: var(--ink); }
 .sides button { display: flex; align-items: center; gap: 0.6rem; padding: 0.4rem; font: 800 1.5rem/1 var(--title); }
-.sides img { width: 2.25rem; height: 2.75rem; object-fit: cover; border: 3px solid; border-radius: 4px; }
+.sides li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.6rem; min-width: 0; padding: 0.4rem 0.5rem; background: var(--sheet); border-radius: 6px; font: 800 1.5rem/1 var(--title); }
+.sides li > span { overflow-wrap: anywhere; }
+.sides li .quiet, .sides li form { font: 400 0.9375rem "Sofia Sans Variable", sans-serif; }
+.sides li .quiet { margin-left: auto; }
+.sides li form input { width: 8rem; }
+.clip i { display: inline-block; width: 0.6rem; height: 0.6rem; margin-right: 0.35rem; border-radius: 50%; }
+.jersey { flex: none; width: 2.25rem; height: 2.25rem; }
 .marks { display: grid; gap: 0.4rem; }
 .marks button { width: 100%; display: grid; grid-template-columns: 1.75rem 1fr; gap: 0 0.6rem; align-items: center; padding: 0.5rem 0.7rem; }
 .marks span { grid-column: 2; color: var(--faint); font-size: 0.9375rem; line-height: 1.35; }

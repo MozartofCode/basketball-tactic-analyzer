@@ -20,7 +20,8 @@ CREATE TABLE IF NOT EXISTS games (
     labeled INTEGER NOT NULL DEFAULT 0,  -- a person has marked every play
     train INTEGER NOT NULL DEFAULT 0,  -- labeled to retrain the play model, never to test it
     example INTEGER NOT NULL DEFAULT 0,  -- shown in the team examples
-    away TEXT NOT NULL DEFAULT '', home TEXT NOT NULL DEFAULT ''  -- NBA team codes, if known
+    away TEXT NOT NULL DEFAULT '', home TEXT NOT NULL DEFAULT '',  -- NBA team codes, if known
+    team0 TEXT NOT NULL DEFAULT ''  -- which of the two the app tracks as its first team
 );
 CREATE TABLE IF NOT EXISTS plays (
     id INTEGER PRIMARY KEY, game TEXT NOT NULL REFERENCES games(id) ON DELETE CASCADE,
@@ -55,7 +56,7 @@ class Store:
             for column in ("test", "labeled", "train", "example"):  # databases from before labeling
                 if column not in known:
                     db.execute(f"ALTER TABLE games ADD COLUMN {column} INTEGER NOT NULL DEFAULT 0")
-            for column in ("away", "home"):
+            for column in ("away", "home", "team0"):
                 if column not in known:
                     db.execute(f"ALTER TABLE games ADD COLUMN {column} TEXT NOT NULL DEFAULT ''")
             known = {row["name"] for row in db.execute("PRAGMA table_info(plays)")}

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { changeGame, clock, deleteGame, getGame, PLAY_NAMES, sharePlay, type Game, type Play } from "./api";
 import { Diagram } from "./Diagram";
+import { Jersey } from "./Jersey";
 import { Progress } from "./Videos";
 
 export function GamePage({ id }: { id: string }) {
@@ -66,15 +67,13 @@ export function GamePage({ id }: { id: string }) {
 function Playbook({ game, onChange }: { game: Game; onChange: (game: Game) => void }) {
   const plays = game.plays!;
   const [chosen, setChosen] = useState<Play>(plays[0]);
-  const [team, setTeam] = useState<0 | 1>(plays[0].team);
   const [started, setStarted] = useState(false);
   const viewer = useRef<HTMLDivElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const names = [game.team_a, game.team_b];
-  const field = team === 0 ? "team_a" : "team_b";
 
   const groups = new Map<string, Play[]>();
-  for (const p of plays.filter((p) => p.team === team)) {
+  for (const p of plays) {
     groups.set(p.play, [...(groups.get(p.play) ?? []), p]);
   }
   const ordered = [...groups].sort((a, b) => b[1].length - a[1].length);
@@ -113,29 +112,22 @@ function Playbook({ game, onChange }: { game: Game; onChange: (game: Game) => vo
         </div>
       </div>
       <div className="teams">
-        <div className="sides" role="group" aria-label="Team">
+        <ul className="sides" aria-label="Teams">
           {([0, 1] as const).map((side) => (
-            <button key={side} aria-pressed={team === side} onClick={() => setTeam(side)}>
-              <img
-                src={`/api/games/${game.id}/jersey/${side}`}
-                alt=""
-                className={`edge-${side}`}
-                onError={(e) => (e.currentTarget.hidden = true)}
+            <li key={side}>
+              <Jersey game={game.id} side={side} />
+              <TeamName
+                side={side}
+                value={names[side]}
+                save={(name) =>
+                  changeGame(game.id, { [side === 0 ? "team_a" : "team_b"]: name }).then((g) =>
+                    onChange({ ...game, team_a: g.team_a, team_b: g.team_b }),
+                  )
+                }
               />
-              <span className={`team-${side}`}>{names[side]}</span>
-            </button>
+            </li>
           ))}
-        </div>
-        <TeamName
-          key={team}
-          value={names[team]}
-          save={(name) =>
-            changeGame(game.id, { [field]: name }).then((g) =>
-              onChange({ ...game, team_a: g.team_a, team_b: g.team_b }),
-            )
-          }
-        />
-        {ordered.length === 0 && <p>No plays found for this team.</p>}
+        </ul>
         {ordered.map(([play, clips]) => (
           <section key={play} className="group">
             <h3>
@@ -147,10 +139,11 @@ function Playbook({ game, onChange }: { game: Game; onChange: (game: Game) => vo
                   <button
                     className="clip"
                     aria-pressed={p === chosen}
-                    aria-label={`Watch ${PLAY_NAMES[play]} at ${clock(p.start)}`}
+                    aria-label={`Watch ${PLAY_NAMES[play]} by ${names[p.team]} at ${clock(p.start)}`}
                     onClick={() => watch(p)}
                   >
                     <Diagram paths={p.diagram} />
+                    <i className={`bg-${p.team}`} />
                     {clock(p.start)}
                   </button>
                 </li>
@@ -230,14 +223,21 @@ function Summary({ game }: { game: Game }) {
   );
 }
 
-function TeamName({ value, save }: { value: string; save: (name: string) => Promise<void> }) {
+function TeamName({ side, value, save }: { side: 0 | 1; value: string; save: (name: string) => Promise<void> }) {
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState("");
   if (draft === null) {
     return (
-      <button className="quiet rename" onClick={() => setDraft(/^Team \d$/.test(value) ? "" : value)}>
-        Rename {value}
-      </button>
+      <>
+        <span className={`team-${side}`}>{value}</span>
+        <button
+          className="quiet"
+          aria-label={`Rename ${value}`}
+          onClick={() => setDraft(/^Team \d$/.test(value) ? "" : value)}
+        >
+          Rename
+        </button>
+      </>
     );
   }
   return (

@@ -1,3 +1,4 @@
+import { Jersey } from "./Jersey";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   addLabel, clock, deleteLabel, finishLabels, getGame, getTraining, PLAY_NAMES,
@@ -206,7 +207,7 @@ function Labeling({ game, onChange }: { game: Game; onChange: (game: Game) => vo
           <div className="sides">
             {([0, 1] as const).map((side) => (
               <button key={side} aria-pressed={team === side} onClick={(e) => (release(e), setTeam(side))}>
-                <img src={`/api/games/${game.id}/jersey/${side}`} alt="" className={`edge-${side}`} />
+                <Jersey game={game.id} side={side} />
                 <span className={`team-${side}`}>{names[side]}</span>
               </button>
             ))}

@@ -53,14 +53,19 @@ export const TEAMS: Team[] = [
 export const BY_CODE = new Map(TEAMS.map((t) => [t.code, t]));
 export const PER_TEAM = 5;
 
-/** A team's examples: finished ones with the most plays first, so the page has something to show. */
+/**
+ * A team's examples, each holding only the plays that team ran: finished ones with the most plays
+ * first, so the page has something to show. A finished game is left out until it is known which
+ * of its two teams is which.
+ */
 export function examplesFor(code: string, examples: Game[]): Game[] {
   return examples
-    .filter((g) => g.away === code || g.home === code)
+    .filter((g) => (g.away === code || g.home === code) && (g.team0 || g.status !== "done"))
+    .map((g) => ({ ...g, plays: g.plays!.filter((p) => p.team === (g.team0 === code ? 0 : 1)) }))
     .sort(
       (a, b) =>
         Number(b.status === "done") - Number(a.status === "done") ||
-        b.plays!.length - a.plays!.length ||
+        b.plays.length - a.plays.length ||
         a.name.localeCompare(b.name),
     )
     .slice(0, PER_TEAM);
