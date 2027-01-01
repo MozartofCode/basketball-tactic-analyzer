@@ -23,6 +23,8 @@ export function Teams({ code }: { code: string }) {
   );
 }
 
+const STEP = 80; // pixels of scrolling or dragging that move the wheel one team
+
 /** A team select screen: flick through the badges, then open the one in the middle. */
 function Picker() {
   const [side, setSide] = useState<"All" | "East" | "West">("All");
@@ -30,22 +32,33 @@ function Picker() {
   const shown = TEAMS.filter((t) => side === "All" || t.conference === side);
   const at = Math.max(shown.findIndex((t) => t.code === code), 0);
   const team = shown[at];
-  const swipe = useRef<number | null>(null);
-  const rolled = useRef(0);
-  const go = (step: number) => setCode(shown[(at + step + shown.length) % shown.length].code);
+  const drag = useRef<{ from: number; taken: number } | null>(null);
+  const dragged = useRef(false); // a drag that moved the wheel must not also count as a click
+  const rolled = useRef({ sum: 0, at: 0 });
+  // Several steps can arrive before the page redraws, so each one starts from the latest team.
+  const go = (step: number) =>
+    setCode((now) => {
+      const from = Math.max(shown.findIndex((t) => t.code === now), 0);
+      return shown[(((from + step) % shown.length) + shown.length) % shown.length].code;
+    });
   const open = () => (location.hash = `#/teams/${team.code}`);
   const wheel = useRef<HTMLDivElement>(null);
   const turn = useRef(go);
   turn.current = go;
 
   useEffect(() => {
-    // A mouse wheel or a trackpad swipe, either way, moves one team at a time however long it lasts.
+    // The further and faster the wheel or trackpad moves, the more teams go by.
     const roll = (e: WheelEvent) => {
-      const moved = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
       e.preventDefault(); // the wheel turns the teams here, not the page
-      if (Math.abs(moved) < 12 || e.timeStamp - rolled.current < 320) return;
-      rolled.current = e.timeStamp;
-      turn.current(moved > 0 ? 1 : -1);
+      const moved = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      const state = rolled.current;
+      if (e.timeStamp - state.at > 250) state.sum = 0; // a new gesture
+      state.at = e.timeStamp;
+      state.sum += e.deltaMode === 1 ? moved * 33 : moved; // some mice report lines, not pixels
+      const steps = Math.trunc(state.sum / STEP);
+      if (steps === 0) return;
+      state.sum -= steps * STEP;
+      turn.current(steps);
     };
     const el = wheel.current!;
     el.addEventListener("wheel", roll, { passive: false });
@@ -66,7 +79,6 @@ function Picker() {
 
   return (
     <section className="select" style={paint(team)} aria-roledescription="carousel" aria-label="Teams">
-      <span className="mark" key={team.code} aria-hidden="true">{team.code.toUpperCase()}</span>
       <header className="picker-head">
         <h1>Pick a Team</h1>
         <form
@@ -94,12 +106,21 @@ function Picker() {
       <div
         className="wheel"
         ref={wheel}
-        onPointerDown={(e) => (swipe.current = e.clientX)}
-        onPointerUp={(e) => {
-          const moved = swipe.current === null ? 0 : e.clientX - swipe.current;
-          swipe.current = null;
-          if (Math.abs(moved) > 40) go(moved < 0 ? 1 : -1);
+        onPointerDown={(e) => {
+          drag.current = { from: e.clientX, taken: 0 };
+          dragged.current = false;
         }}
+        onPointerMove={(e) => {
+          // The wheel follows the pointer: one team for every badge-width dragged.
+          if (!drag.current || e.buttons === 0) return;
+          const steps = Math.trunc((drag.current.from - e.clientX) / STEP);
+          if (steps === drag.current.taken) return;
+          go(steps - drag.current.taken);
+          drag.current.taken = steps;
+          dragged.current = true;
+        }}
+        onPointerUp={() => (drag.current = null)}
+        onPointerLeave={() => (drag.current = null)}
       >
         {shown.map((t, i) => {
           // The shortest way round, so the list wraps like a wheel.
@@ -114,7 +135,7 @@ function Picker() {
               aria-current={away === 0 || undefined}
               aria-label={away === 0 ? `Open ${t.city} ${t.name}` : `${t.city} ${t.name}`}
               tabIndex={away === 0 ? 0 : -1}
-              onClick={() => (away === 0 ? open() : setCode(t.code))}
+              onClick={() => !dragged.current && (away === 0 ? open() : setCode(t.code))}
             >
               <Badge team={t} label />
             </button>
