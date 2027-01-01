@@ -55,32 +55,27 @@ button { cursor: pointer; }
 .drop {
   position: relative; isolation: isolate; overflow: hidden; display: grid; place-content: center; justify-items: center; gap: 0.75rem;
   min-height: 17rem; width: 100%; margin-top: 2rem; padding: 1.5rem; text-align: center;
-  background: var(--sheet); border: 3px solid var(--ink); border-radius: 14px;
+  background: var(--sheet); border: 3px dashed var(--faint); border-radius: 14px; transition: border-color 0.2s, background 0.2s;
 }
-.drop.over { border-color: var(--green); background: #e3f3ea; }
 .promises svg { fill: none; stroke: var(--green); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.drop .drop-title { display: grid; justify-items: center; gap: 0.9rem; background: none; border: 0; font: 850 2.25rem/1 var(--title); cursor: pointer; }
+.drop .drop-title { display: grid; place-items: center; background: none; border: 0; color: var(--green); cursor: pointer; }
 .drop .drop-title::after { content: ""; position: absolute; inset: 0; }
-.drop-icon { position: relative; display: grid; place-items: center; width: 4.5rem; height: 4.5rem; background: var(--green); border-radius: 50%; box-shadow: 0 0.9rem 1.6rem -0.7rem rgb(21 122 74 / 0.9); transition: transform 0.2s, background 0.2s; }
-.drop-icon::before { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--green); }
-.drop-icon svg { width: 2rem; height: 2rem; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.2s; }
-.drop:has(.drop-title):hover, .drop.over { border-color: var(--green); }
-.drop:has(.drop-title):hover .drop-icon, .drop.over .drop-icon { transform: scale(1.1); background: #0f6139; }
-.drop:has(.drop-title):hover .drop-icon svg, .drop.over .drop-icon svg { transform: translateY(-3px); }
+.drop .drop-title svg { width: 5.5rem; height: 5.5rem; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.2s; }
+.drop:has(.drop-title):hover, .drop.over { border-color: var(--green); border-style: solid; background: #f1f9f4; }
+.drop:has(.drop-title):hover svg, .drop.over svg { transform: translateY(-6px) scale(1.08); }
 .drop:has(.drop-title:focus-visible) { outline: 3px solid var(--green); outline-offset: 2px; }
 .drop .drop-title:focus-visible { outline: none; }
-.drop p { color: var(--faint); }
-@media (prefers-reduced-motion: no-preference) { .drop-icon::before { animation: ring 2s ease-out infinite; } }
-@keyframes ring { from { transform: scale(1); opacity: 0.7; } to { transform: scale(1.7); opacity: 0; } }
+.popup { max-width: min(26rem, calc(100vw - 2rem)); margin: auto; padding: 1.5rem; background: var(--sheet); border: 3px solid var(--ink); border-radius: 14px; box-shadow: 0 2rem 3rem -1rem rgb(23 35 60 / 0.6); color: var(--ink); text-align: center; }
+.popup::backdrop { background: rgb(23 35 60 / 0.45); }
+.popup h2 { font-size: 2rem; }
+.popup p { margin: 0.5rem 0 1.25rem; }
+.popup .primary { display: block; margin: 0 auto; min-width: 6rem; padding: 0.6rem 1.25rem; }
 .analyze h1 { margin-bottom: 1.25rem; }
 .promises { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; margin-top: 1.25rem; }
 .promises li { display: grid; grid-template-columns: auto 1fr; gap: 0.1rem 0.75rem; align-items: center; padding: 0.9rem 1rem; background: var(--sheet); border-radius: 10px; }
 .promises svg { grid-row: span 2; width: 1.9rem; height: 1.9rem; }
 .promises span { color: var(--faint); font-size: 0.9375rem; line-height: 1.35; }
 @media (max-width: 44rem) { .promises { grid-template-columns: 1fr; } }
-.drop-court { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; fill: none; stroke: var(--line); stroke-width: 0.35; }
-.drop p { padding: 0 0.5rem; background: var(--sheet); }
-.drop.over p { background: none; }
 .drop .progress { width: min(24rem, 75vw); padding: 0.5rem; background: var(--sheet); }
 
 .progress { display: flex; flex-wrap: wrap; justify-content: space-between; width: 100%; font-variant-numeric: tabular-nums; }

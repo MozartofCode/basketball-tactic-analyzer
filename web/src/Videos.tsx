@@ -27,6 +27,25 @@ export function Analyze() {
   );
 }
 
+const MAX_MINUTES = 15;
+
+/** How long a video file is, in seconds; 0 when the browser can't tell, and the server checks instead. */
+function length(file: File): Promise<number> {
+  return new Promise((resolve) => {
+    const video = document.createElement("video");
+    const url = URL.createObjectURL(file);
+    const done = (seconds: number) => {
+      URL.revokeObjectURL(url);
+      resolve(Number.isFinite(seconds) ? seconds : 0);
+    };
+    video.preload = "metadata";
+    video.onloadedmetadata = () => done(video.duration);
+    video.onerror = () => done(0);
+    setTimeout(() => done(0), 4000);
+    video.src = url;
+  });
+}
+
 export function Upload({ test = false, onDone }: { test?: boolean; onDone: (game: Game) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const cancel = useRef<() => void>(undefined);
@@ -34,10 +53,18 @@ export function Upload({ test = false, onDone }: { test?: boolean; onDone: (game
   const [error, setError] = useState("");
   const [over, setOver] = useState(false);
   useEffect(() => () => cancel.current?.(), []);
+  const popup = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (error && !popup.current?.open) popup.current?.showModal();
+  }, [error]);
 
   async function send(file: File | undefined) {
     if (!file || share !== null) return;
     setError("");
+    if ((await length(file)) > MAX_MINUTES * 60) {
+      setError(`This video is longer than ${MAX_MINUTES} minutes. Trim it and try again.`);
+      return;
+    }
     setShare(0);
     const upload = uploadVideo(file, test, setShare);
     cancel.current = upload.cancel;
@@ -66,19 +93,13 @@ export function Upload({ test = false, onDone }: { test?: boolean; onDone: (game
         send(e.dataTransfer.files[0]);
       }}
     >
-      <svg className="drop-court" viewBox="0 0 94 50" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-        <path d="M0 17H19V33H0M19 19a6 6 0 0 1 0 12M0 3H14A23.75 23.75 0 0 1 14 47H0M94 17H75V33H94M75 19a6 6 0 0 0 0 12M94 3H80A23.75 23.75 0 0 0 80 47H94M47 0V50" />
-        <circle cx="47" cy="25" r="6" />
-      </svg>
       {share === null ? (
         <>
-          <button className="drop-title" onClick={() => input.current?.click()}>
-            <span className="drop-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6" /></svg>
-            </span>
-            {over ? "Drop it" : "Add a video"}
+          <button className="drop-title" aria-label="Choose a video to analyze" onClick={() => input.current?.click()}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M7 18a4.500 4.500 0 0 1-.500-8.970A6 6 0 0 1 18 10.500 3.750 3.750 0 0 1 17.500 18M12 20v-8M8.750 14.750L12 11.500l3.250 3.250" />
+            </svg>
           </button>
-          <p>Drag one in or click · up to 15 minutes</p>
         </>
       ) : (
         <>
@@ -86,7 +107,11 @@ export function Upload({ test = false, onDone }: { test?: boolean; onDone: (game
           <button className="quiet" onClick={() => cancel.current?.()}>Cancel upload</button>
         </>
       )}
-      {error && <p className="error" role="alert">{error}</p>}
+      <dialog ref={popup} className="popup" onClose={() => setError("")}>
+        <h2>That Video Didn't Work</h2>
+        <p>{error}</p>
+        <form method="dialog"><button className="primary" autoFocus>OK</button></form>
+      </dialog>
       <input
         ref={input}
         type="file"
