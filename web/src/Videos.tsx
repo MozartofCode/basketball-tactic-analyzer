@@ -94,6 +94,10 @@ export function Upload({ test = false, onDone }: { test?: boolean; onDone: (game
         send(e.dataTransfer.files[0]);
       }}
     >
+      <svg className="drop-court" viewBox="0 0 94 50" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <path d="M0 17H19V33H0M19 19a6 6 0 0 1 0 12M0 3H14A23.75 23.75 0 0 1 14 47H0M94 17H75V33H94M75 19a6 6 0 0 0 0 12M94 3H80A23.75 23.75 0 0 0 80 47H94M47 0V50" />
+        <circle cx="47" cy="25" r="6" />
+      </svg>
       {share === null ? (
         <>
           <button className="drop-title" aria-label="Choose a video to analyze" onClick={() => input.current?.click()}>
