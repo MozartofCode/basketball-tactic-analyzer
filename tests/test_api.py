@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from tactics.api import worker
 from tactics.api.db import Store
-from tactics.api.main import create_app
+from tactics.api.main import KEEP_HOURS, create_app, remove_old_uploads
 from tactics.plays.rules import PLAYS
 from tests.test_pipeline import Fakes, video  # noqa: F401  (video is a fixture)
 
@@ -194,3 +194,33 @@ def test_training_games_stay_apart_and_editable(client, video):  # noqa: F811
     (listed,) = client.get("/api/training").json()["games"]
     assert (listed["labeled"], listed["label_count"]) == (1, 1)
     assert client.get("/api/accuracy").json()["result"] is None
+
+
+def test_example_games_are_marked_in_the_list(tmp_path):
+    store = Store(tmp_path)
+    store.add("a", "Mine", "source.mp4", 30)
+    store.add("b", "Shown", "source.mp4", 30, example=True)
+    assert {g["name"]: g["example"] for g in store.games()} == {"Mine": 0, "Shown": 1}
+
+
+def test_examples_carry_their_teams_and_plays(client):
+    client.store.add("a", "Mine", "source.mp4", 30)
+    client.store.add("b", "Knicks at Magic", "source.mp4", 30, example=True, away="nyk", home="orl")
+    play = {"play": "handoff", "team": 1, "start": 2.0, "end": 6.0, "confidence": 0.9,
+            "diagram": []}  # fmt: skip
+    client.store.finish("b", [play], [worker.Path("0.mp4")])
+    (shown,) = client.get("/api/examples").json()
+    assert (shown["away"], shown["home"]) == ("nyk", "orl")
+    assert [(p["play"], p["team"]) for p in shown["plays"]] == [("handoff", 1)]
+
+
+def test_uploads_are_deleted_after_a_day_but_examples_stay(client):
+    for game, example in (("mine", False), ("shown", True)):
+        client.store.add(game, game, "source.mp4", 30, example=example)
+        client.store.folder(game).mkdir()
+    remove_old_uploads(client.store)  # nothing is old enough yet
+    assert len(client.store.games()) == 2
+    remove_old_uploads(client.store, now=time.time() + KEEP_HOURS * 3600 + 1)
+    assert [g["name"] for g in client.store.games()] == ["shown"]
+    assert not client.store.folder("mine").exists()
+    assert client.store.folder("shown").exists()

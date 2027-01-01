@@ -4,9 +4,12 @@ import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Accuracy } from "./Accuracy";
 import { GamePage } from "./GamePage";
-import { Home } from "./Home";
+import { Landing } from "./Landing";
+import { Credits, Footer, Privacy, Terms } from "./Legal";
 import { LabelPage } from "./LabelPage";
+import { Teams } from "./Teams";
 import { Training } from "./Training";
+import { Analyze } from "./Videos";
 import "./style.css";
 
 const current = () => location.hash.replace(/^#\/?/, "");
@@ -23,17 +26,24 @@ function App() {
   }, []);
   return (
     <>
-      <nav>
-        <a href="#/">Tactic Analyzer</a>
-        {id && <a href="#/">All videos</a>}
+      <nav className="top" aria-label="Main">
+        <a className="brand" href="#/">Tactic Analyzer</a>
+        <a href="#/teams" aria-current={id.startsWith("teams") ? "page" : undefined}>Teams</a>
+        <a className="primary" href="#/analyze">Analyze a video</a>
       </nav>
-      <Page key={id} id={id} />
+      <Page key={id.startsWith("teams") ? "teams" : id} id={id} />
+      <Footer />
     </>
   );
 }
 
 function Page({ id }: { id: string }) {
-  if (!id) return <Home />;
+  if (!id) return <Landing />;
+  if (id === "analyze") return <Analyze />;
+  if (id === "teams" || id.startsWith("teams/")) return <Teams code={id.slice("teams/".length)} />;
+  if (id === "privacy") return <Privacy />;
+  if (id === "terms") return <Terms />;
+  if (id === "credits") return <Credits />;
   if (id === "accuracy") return <Accuracy />;
   if (id === "training") return <Training />;
   if (id.startsWith("label/")) return <LabelPage id={id.slice("label/".length)} />;

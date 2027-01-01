@@ -55,6 +55,9 @@ export type Game = {
   error: string | null;
   team_a: string;
   team_b: string;
+  example?: number;
+  away?: string;
+  home?: string;
   play_count?: number;
   plays?: Play[];
   labels?: Label[];
@@ -89,6 +92,7 @@ function problem(body: string, status: number): string {
 }
 
 export const listGames = () => call<Game[]>("/games");
+export const getExamples = () => call<Game[]>("/examples");
 export const getGame = (id: string) => call<Game>(`/games/${id}`);
 export const getAccuracy = () => call<{ games: Game[]; result: Result | null }>("/accuracy");
 export const getTraining = () => call<{ games: Game[]; needed: number }>("/training");
@@ -129,6 +133,14 @@ export function uploadVideo(file: File, test: boolean, onProgress: (share: numbe
 export const clock = (seconds: number) => {
   const whole = Math.floor(seconds);
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
+};
+
+export const PLAY_NOTES: Record<string, string> = {
+  pick_and_roll: "A screen for the ball handler, then the screener dives or pops.",
+  handoff: "The ball changes hands as two teammates cross.",
+  isolation: "One player takes a defender on while the rest clear out.",
+  post_up: "A player backs a defender down near the basket.",
+  off_ball_screen: "A screen away from the ball to free a cutter or shooter.",
 };
 
 export const PLAY_NAMES: Record<string, string> = {

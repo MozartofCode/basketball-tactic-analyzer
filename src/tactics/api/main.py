@@ -4,6 +4,7 @@ import asyncio
 import contextlib
 import multiprocessing
 import shutil
+import time
 from pathlib import Path
 from typing import Literal
 
@@ -22,6 +23,7 @@ from tactics.plays.rules import PLAYS
 
 TYPES = {".mp4", ".mov", ".m4v", ".mkv", ".webm"}
 MAX_BYTES, MAX_MINUTES = 3 * 1024**3, 15
+KEEP_HOURS = 24  # uploads are deleted after this; the privacy page promises it
 WEB = Path(__file__).parents[3] / "web" / "dist"
 
 
@@ -70,6 +72,10 @@ def create_app(home: Path = Path("data/games"), start_worker: bool = True) -> Fa
     @app.get("/api/games")
     def games():
         return store.games()
+
+    @app.get("/api/examples")
+    def examples():
+        return store.examples()
 
     @app.post("/api/games", status_code=201)
     async def upload(request: Request, name: str, test: bool = False):
@@ -190,6 +196,13 @@ def create_app(home: Path = Path("data/games"), start_worker: bool = True) -> Fa
     return app
 
 
+def remove_old_uploads(store: Store, now: float | None = None) -> None:
+    """Delete uploaded videos and their clips once they are KEEP_HOURS old."""
+    for game in store.expired((now or time.time()) - KEEP_HOURS * 3600):
+        if store.delete(game):
+            shutil.rmtree(store.folder(game), ignore_errors=True)
+
+
 async def _keep_worker_alive(store: Store) -> None:
     store.change_running("queued")  # finish what a previous run started
     spawn = multiprocessing.get_context("spawn")
@@ -203,6 +216,7 @@ async def _keep_worker_alive(store: Store) -> None:
                     )
                 process = spawn.Process(target=worker.run, args=(store.home,), daemon=True)
                 process.start()
+            remove_old_uploads(store)
             await asyncio.sleep(2)
     finally:
         if process:

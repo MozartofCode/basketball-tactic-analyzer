@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { clock, deleteGame, getAccuracy, PLAY_NAMES, type Game, type Result } from "./api";
-import { Upload } from "./Home";
+import { Upload } from "./Videos";
 
 const percent = (share: number | null) => (share === null ? "n/a" : `${Math.round(share * 100)}%`);
 

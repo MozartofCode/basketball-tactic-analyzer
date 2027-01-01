@@ -17,7 +17,9 @@ CREATE TABLE IF NOT EXISTS games (
     created REAL NOT NULL,
     test INTEGER NOT NULL DEFAULT 0,  -- part of the accuracy test
     labeled INTEGER NOT NULL DEFAULT 0,  -- a person has marked every play
-    train INTEGER NOT NULL DEFAULT 0  -- labeled to retrain the play model, never to test it
+    train INTEGER NOT NULL DEFAULT 0,  -- labeled to retrain the play model, never to test it
+    example INTEGER NOT NULL DEFAULT 0,  -- shown in the team examples
+    away TEXT NOT NULL DEFAULT '', home TEXT NOT NULL DEFAULT ''  -- NBA team codes, if known
 );
 CREATE TABLE IF NOT EXISTS plays (
     id INTEGER PRIMARY KEY, game TEXT NOT NULL REFERENCES games(id) ON DELETE CASCADE,
@@ -40,9 +42,12 @@ class Store:
             db.execute("PRAGMA journal_mode = WAL")  # the server reads while the worker writes
             db.executescript(SCHEMA)
             known = {row["name"] for row in db.execute("PRAGMA table_info(games)")}
-            for column in ("test", "labeled", "train"):  # databases from before labeling
+            for column in ("test", "labeled", "train", "example"):  # databases from before labeling
                 if column not in known:
                     db.execute(f"ALTER TABLE games ADD COLUMN {column} INTEGER NOT NULL DEFAULT 0")
+            for column in ("away", "home"):
+                if column not in known:
+                    db.execute(f"ALTER TABLE games ADD COLUMN {column} TEXT NOT NULL DEFAULT ''")
 
     @contextmanager
     def _open(self) -> Iterator[sqlite3.Connection]:
@@ -64,14 +69,14 @@ class Store:
 
     def add(
         self, game: str, name: str, source: str, seconds: float, test: bool = False,
-        train: bool = False,
+        train: bool = False, example: bool = False, away: str = "", home: str = "",
     ) -> None:  # fmt: skip
         """Training games arrive already tracked, so the worker has nothing to do."""
         with self._open() as db:
             db.execute(
-                "INSERT INTO games (id, name, source, seconds, created, test, train, status)"
-                " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                (game, name, source, seconds, time.time(), test, train,
+                "INSERT INTO games (id, name, source, seconds, created, test, train, example,"
+                " away, home, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (game, name, source, seconds, time.time(), test, train, example, away, home,
                  "done" if train else "queued"),
             )
 
@@ -83,6 +88,21 @@ class Store:
                 (test,),
             )
             return [dict(r) for r in rows]
+
+    def examples(self) -> list[dict]:
+        """Example games with the plays found in each, for the team pages."""
+        with self._open() as db:
+            games = [dict(r) for r in db.execute("SELECT * FROM games WHERE example ORDER BY name")]
+            plays = db.execute(
+                "SELECT id, game, play, team, start, diagram FROM plays"
+                " WHERE game IN (SELECT id FROM games WHERE example) ORDER BY start"
+            )
+            found: dict[str, list[dict]] = {}
+            for p in plays:
+                found.setdefault(p["game"], []).append(
+                    {**dict(p), "diagram": json.loads(p["diagram"])}
+                )
+            return [{**g, "plays": found.get(g["id"], [])} for g in games]
 
     def training_games(self) -> list[dict]:
         with self._open() as db:
@@ -146,6 +166,16 @@ class Store:
     def delete(self, game: str) -> bool:
         with self._open() as db:
             return db.execute("DELETE FROM games WHERE id = ?", (game,)).rowcount == 1
+
+    def expired(self, before: float) -> list[str]:
+        """Uploads older than `before`. Examples and labeled games are kept."""
+        with self._open() as db:
+            rows = db.execute(
+                "SELECT id FROM games WHERE created < ? AND status != 'running'"
+                " AND NOT example AND NOT test AND NOT train",
+                (before,),
+            )
+            return [r["id"] for r in rows]
 
     def claim(self) -> dict | None:
         """The oldest waiting game, now marked as running."""

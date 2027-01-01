@@ -1,69 +1,21 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { clock, deleteGame, listGames, uploadVideo, type Game } from "./api";
+import { useEffect, useRef, useState } from "react";
+import { uploadVideo, type Game } from "./api";
 
-export function Home() {
-  const [games, setGames] = useState<Game[] | null>(null);
-  const [error, setError] = useState("");
-  const refresh = useCallback(
-    () => listGames().then(setGames, (e: Error) => setError(e.message)),
-    [],
-  );
-  const busy = games?.some((g) => g.status === "queued" || g.status === "running");
-  useEffect(() => void refresh(), [refresh]);
-  useEffect(() => {
-    if (!busy) return;
-    const timer = setInterval(refresh, 1500);
-    return () => clearInterval(timer);
-  }, [busy, refresh]);
-
-  async function remove(game: Game) {
-    if (!confirm(`Delete "${game.name}" and its clips from this app? This can't be undone.`)) return;
-    try {
-      await deleteGame(game.id);
-      setError("");
-    } catch (e) {
-      setError((e as Error).message);
-    }
-    refresh();
-  }
-
+export function Analyze() {
   return (
     <main className="home">
-      <h1>See the plays each team ran</h1>
-      <p className="lead">
-        Add a game video. The app finds the plays and cuts a clip of each one.
-      </p>
+      <h1>Analyze a video</h1>
+      <p className="lead">Add a game video. The app finds the plays and cuts a clip of each one.</p>
       <Upload onDone={(game) => (location.hash = `#/${game.id}`)} />
-      {error && <p className="error" role="alert">{error}</p>}
-      {games && games.length > 0 && (
-        <section>
-          <h2>Your videos</h2>
-          <ul className="games">
-            {games.map((game) => (
-              <li key={game.id}>
-                <a href={`#/${game.id}`}>
-                  <strong>{game.name}</strong>
-                  <span>{summary(game)}</span>
-                </a>
-                <button className="quiet" onClick={() => remove(game)} aria-label={`Delete ${game.name}`}>
-                  Delete
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      <footer><a href="#/accuracy">Test how accurate the app is</a></footer>
+      <p className="note empty">
+        Only add videos you have the right to use. Yours is deleted automatically after 24 hours.
+        See <a href="#/privacy">Privacy</a> and <a href="#/terms">Terms</a>.
+      </p>
+      <p className="note">
+        No video to hand? <a href="#/teams">Browse the team examples</a> to see what you get.
+      </p>
     </main>
   );
-}
-
-function summary(game: Game): string {
-  if (game.status === "queued") return "Waiting to start";
-  if (game.status === "running") return `Analyzing, ${Math.round(game.progress * 100)}%`;
-  if (game.status === "failed") return "Couldn't be analyzed";
-  const plays = game.play_count === 1 ? "1 play" : `${game.play_count} plays`;
-  return `${plays} in ${clock(game.seconds)}`;
 }
 
 export function Upload({ test = false, onDone }: { test?: boolean; onDone: (game: Game) => void }) {
@@ -112,7 +64,7 @@ export function Upload({ test = false, onDone }: { test?: boolean; onDone: (game
       {share === null ? (
         <>
           <button className="primary" onClick={() => input.current?.click()}>Choose a video</button>
-          <p>or drop it here. Use the main TV camera view, up to 15 minutes.</p>
+          <p>Main TV camera view, up to 15 minutes</p>
         </>
       ) : (
         <>

@@ -19,6 +19,8 @@ of the plays it reported were right (19 of 31). The answers it was compared with
 1. Install the tools once: `brew install uv node ffmpeg`
 2. Double-click `start.command`, or run `./start.command`. The app opens in your browser.
 3. Choose a video, wait, and click a play to watch it.
+4. Optional: `uv run python scripts/add_example_videos.py` adds five example clips for every NBA
+   team (from the BARD dataset, CC BY 4.0). Browse them under Teams.
 
 The trained models are not in this repository, so [train them](#train-the-models) before the first
 start. Use videos you have the right to use, filmed from the main sideline camera, up to 15 minutes.
@@ -191,3 +193,9 @@ by game.
 
 AGPL-3.0-or-later, because the court model uses Ultralytics YOLO. Footage, datasets and model
 weights are not included.
+
+## Privacy and terms
+
+The app has no accounts, cookies or tracking. Uploaded videos are deleted after 24 hours. The
+Privacy, Terms and Credits pages are linked at the bottom of every page (`web/src/Legal.tsx`).
+Tactic Analyzer is not affiliated with the NBA or any team.

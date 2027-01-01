@@ -66,7 +66,7 @@ function Route({ path, order }: { path: Path; order: number }) {
   return (
     <g className={`route route-${order}`}>
       <circle cx={first[0]} cy={first[1]} r="1.5" />
-      {moved && <path d={dribble ? wavy(points) : smooth(points)} />}
+      {moved && <path pathLength={1} d={dribble ? wavy(points) : smooth(points)} />}
       {moved && (
         <path
           d="M-1.9 -1.5L0 0L-1.9 1.5"

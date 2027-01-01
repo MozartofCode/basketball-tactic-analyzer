@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { changeGame, clock, getGame, PLAY_NAMES, type Game, type Play } from "./api";
+import { changeGame, clock, deleteGame, getGame, PLAY_NAMES, type Game, type Play } from "./api";
 import { Diagram } from "./Diagram";
-import { Progress } from "./Home";
+import { Progress } from "./Videos";
 
 export function GamePage({ id }: { id: string }) {
   const [game, setGame] = useState<Game | null>(null);
@@ -56,7 +56,8 @@ export function GamePage({ id }: { id: string }) {
           filmed from the main sideline camera, without close-ups or replays.
         </p>
       )}
-      {!waiting && <a className="primary" href="#/">Try another video</a>}
+      {!waiting && <a className="primary" href="#/analyze">Try another video</a>}
+      {!game.example && <Remove game={game} />}
       {error && <p className="error" role="alert">{error}</p>}
     </main>
   );
@@ -157,6 +158,7 @@ function Playbook({ game, onChange }: { game: Game; onChange: (game: Game) => vo
           </section>
         ))}
         <p className="note">Click a play to watch it. The app misses many plays and gets some wrong.</p>
+        {!game.example && <Remove game={game} />}
       </div>
     </main>
   );
@@ -192,5 +194,26 @@ function TeamName({ value, save }: { value: string; save: (name: string) => Prom
       <button>Save name</button>
       {error && <p className="error" role="alert">{error}</p>}
     </form>
+  );
+}
+
+/** Uploads go away after a day; this removes one straight away. */
+function Remove({ game }: { game: Game }) {
+  const [error, setError] = useState("");
+  async function remove() {
+    if (!confirm(`Delete "${game.name}" and its clips now? This can't be undone.`)) return;
+    try {
+      await deleteGame(game.id);
+      location.hash = "#/analyze";
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+  return (
+    <p className="note">
+      This video and its clips are deleted automatically 24 hours after it was added.{" "}
+      <button className="quiet" onClick={remove}>Delete it now</button>
+      {error && <span className="error" role="alert"> {error}</span>}
+    </p>
   );
 }
