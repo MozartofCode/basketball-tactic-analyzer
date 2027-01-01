@@ -167,16 +167,13 @@ export function Credits() {
 export function Footer() {
   return (
     <footer className="site">
-      <div>
-        <strong>Hoop Lens</strong>
-        <p>© 2027 Bertan Berker. Free and open source. Not affiliated with the NBA or any team.</p>
-      </div>
       <nav aria-label="Legal">
         <a href="#/privacy">Privacy</a>
         <a href="#/terms">Terms</a>
         <a href="#/credits">Credits</a>
         <a href={REPO}>GitHub</a>
       </nav>
+      <p>© 2027 Bertan Berker. Free and open source. Not affiliated with the NBA or any team.</p>
     </footer>
   );
 }
