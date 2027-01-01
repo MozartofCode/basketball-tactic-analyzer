@@ -311,7 +311,6 @@ kbd { display: inline-block; min-width: 1.6rem; padding: 0 0.35rem; border: 1px 
 .strip li a[aria-current] .plate { box-shadow: 0 0 0 3px var(--team); }
 .banner .badge { position: relative; width: clamp(4rem, 9vw, 6.5rem); margin-bottom: 0.5rem; filter: drop-shadow(0 0.6rem 0.6rem rgb(0 0 0 / 0.35)); }
 .strip { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; }
-.strip > a { flex: none; font-weight: 600; text-underline-offset: 3px; }
 .strip ul { display: flex; gap: 0.3rem; overflow-x: auto; padding: 5px; scrollbar-width: thin; }
 .banner { position: relative; overflow: hidden; display: grid; gap: 0.35rem; padding: clamp(1.25rem, 3vw, 2.25rem); background: var(--team); border-bottom: 8px solid var(--accent); border-radius: 4px; color: #fff; }
 .banner h1 { font-size: clamp(3rem, 9vw, 6.5rem); font-weight: 850; line-height: 0.88; }

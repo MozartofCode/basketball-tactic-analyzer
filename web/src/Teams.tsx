@@ -179,7 +179,6 @@ function TeamPage({ team, examples }: { team: Team; examples: Game[] | null }) {
   return (
     <>
       <nav className="strip" aria-label="Teams">
-        <a href="#/teams">All teams</a>
         <ul ref={strip}>
           {TEAMS.map((t) => (
             <li key={t.code}>
