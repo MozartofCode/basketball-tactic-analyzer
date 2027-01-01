@@ -63,6 +63,9 @@ class ObjectDetector:
         self.model = (
             RFDETR.from_checkpoint(weights, trust_checkpoint=True) if weights else RFDETRSmall()
         )
+        if device() != "cpu":
+            # Half precision is about three times faster on a GPU and finds the same players.
+            self.model = self.model.inference(compile=False, dtype="float16")
 
     def __call__(self, frames_rgb: list[np.ndarray]) -> list[Objects]:
         output = self.model.predict(frames_rgb, threshold=0.25, include_source_image=False)
@@ -82,7 +85,9 @@ class CourtDetector:
         from tactics.perception.court import LANDMARKS
 
         found = []
-        for result in self.model.predict(frames_bgr, device=device(), verbose=False):
+        for result in self.model.predict(
+            frames_bgr, device=device(), half=device() != "cpu", verbose=False
+        ):
             keypoints = result.keypoints
             if keypoints is None or keypoints.conf is None or len(keypoints) == 0:
                 n = len(LANDMARKS)

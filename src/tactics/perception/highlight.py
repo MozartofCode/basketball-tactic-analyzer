@@ -3,7 +3,7 @@
 import subprocess
 from bisect import bisect_right
 from collections.abc import Callable
-from dataclasses import dataclass
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import cv2
@@ -18,6 +18,7 @@ ROLE = [(0, 215, 255), (255, 90, 220)]  # first and second role of a play
 INK, PAPER = (25, 25, 25), (255, 255, 255)
 OUTPUT_FPS, HEIGHT, TRAIL_SECONDS = 30, 720, 2.5
 MARGIN_SECONDS = 1.0
+WRITERS = 6  # clips written at the same time
 
 
 def play_name(play: str) -> str:
@@ -34,68 +35,51 @@ def write_highlights(
 ) -> list[Path]:  # fmt: skip
     """One annotated clip per play, starting and ending a second around it.
 
-    Everything is written in a single pass over the video, since plays can overlap and seeking
-    inside compressed video is not exact.
+    Each clip reads only its own few seconds of the video, and several are written at once.
     """
     fps, _ = video_info(video)
     step = max(1, round(fps / OUTPUT_FPS))
     end = analysis.observations[-1].time
+    capture = cv2.VideoCapture(str(video))
+    height, width = capture.read()[1].shape[:2]
+    capture.release()
     folder.mkdir(parents=True, exist_ok=True)
-    clips = []
-    for i, play in enumerate(plays, 1):
+
+    def write(item: tuple[int, dict]) -> Path:
+        i, play = item
         path = folder / f"{i:02d}_{play['play']}_team{play['team'] + 1}.mp4"
         first, last = round(clip_start(play) * fps), int(min(play["end"] + MARGIN_SECONDS, end) * fps)
-        clips.append(_Clip(path, first, last, _Artist(analysis, [play])))
-    final = max((c.last for c in clips), default=-1)
-    capture, number = cv2.VideoCapture(str(video)), 0
-    try:
-        while number <= final and capture.grab():
-            wanted = [
-                c for c in clips if c.first <= number <= c.last and (number - c.first) % step == 0
-            ]
-            if wanted:
-                ok, frame = capture.retrieve()
-                if not ok:
+        artist, count = _Artist(analysis, [play]), (last - first) // step + 1
+        reader, encoder = _reader(video, first, fps, step, count), None
+        try:
+            for k in range(count):
+                data = reader.stdout.read(width * height * 3)
+                if len(data) < width * height * 3:
                     break
-                for clip in wanted:
-                    picture = clip.artist.draw(frame, number / fps)
-                    if clip.encoder is None:
-                        size = (picture.shape[1], picture.shape[0])
-                        clip.encoder = _encoder(
-                            video, clip.path, size, fps / step, clip.first / fps
-                        )
-                    clip.encoder.stdin.write(picture.tobytes())
-            for clip in clips:
-                if clip.encoder and number >= clip.last:
-                    clip.finish()
-            if progress and number % 30 == 0:
-                progress(number / final)
-            number += 1
-        for clip in clips:
-            clip.finish()
-    finally:
-        capture.release()
-        for clip in clips:
-            if clip.encoder:
-                clip.encoder.kill()
-                clip.encoder.wait()
-    return [c.path for c in clips]
+                frame = np.frombuffer(data, np.uint8).reshape(height, width, 3)
+                picture = artist.draw(frame, (first + k * step) / fps)
+                if encoder is None:
+                    size = (picture.shape[1], picture.shape[0])
+                    encoder = _encoder(video, path, size, fps / step, first / fps)
+                encoder.stdin.write(picture.tobytes())
+            if encoder:
+                encoder.stdin.close()
+                if encoder.wait() != 0:
+                    raise RuntimeError(f"ffmpeg could not write {path.name}")
+        finally:
+            for process in (reader, encoder):
+                if process:
+                    process.kill()
+                    process.wait()
+        return path
 
-
-@dataclass
-class _Clip:
-    path: Path
-    first: int  # source frames
-    last: int
-    artist: "_Artist"
-    encoder: subprocess.Popen | None = None
-
-    def finish(self) -> None:
-        if self.encoder:
-            encoder, self.encoder = self.encoder, None
-            encoder.stdin.close()
-            if encoder.wait() != 0:
-                raise RuntimeError(f"ffmpeg could not write {self.path.name}")
+    clips = []
+    with ThreadPoolExecutor(WRITERS) as pool:
+        for path in pool.map(write, enumerate(plays, 1)):
+            clips.append(path)
+            if progress:
+                progress(len(clips) / len(plays))
+    return clips
 
 
 class _Artist:
@@ -227,11 +211,22 @@ def _dashes(canvas, a, b, dash: int = 12):
         cv2.line(canvas, points[i], points[i + 1], PAPER, 3, cv2.LINE_AA)
 
 
+def _reader(video: Path, first: int, fps: float, step: int, count: int) -> subprocess.Popen:
+    """Every `step`-th frame from source frame `first` on, as raw pictures."""
+    command = ["ffmpeg", "-loglevel", "error"]
+    if first:
+        command += ["-ss", f"{(first - 0.5) / fps:.6f}"]  # the first frame at or after this time
+    command += ["-i", str(video), "-map", "0:v:0", "-vf", f"select=not(mod(n\\,{step}))"]
+    command += ["-fps_mode", "passthrough", "-frames:v", str(count)]
+    command += ["-f", "rawvideo", "-pix_fmt", "bgr24", "-"]
+    return subprocess.Popen(command, stdout=subprocess.PIPE)
+
+
 def _encoder(video: Path, output: Path, size, rate: float, start: float):
     command = ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24"]
     command += ["-s", f"{size[0]}x{size[1]}", "-r", f"{rate:.4f}", "-i", "-"]
     # Keep the broadcast sound when there is any.
     command += ["-ss", f"{start:.3f}", "-i", str(video), "-map", "0:v", "-map", "1:a?", "-shortest"]
-    command += ["-c:v", "libx264", "-crf", "20", "-pix_fmt", "yuv420p", "-c:a", "aac"]
-    command += ["-movflags", "+faststart", str(output)]
+    command += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p"]
+    command += ["-c:a", "aac", "-movflags", "+faststart", str(output)]
     return subprocess.Popen(command, stdin=subprocess.PIPE)

@@ -1,5 +1,7 @@
 """Broadcast video in, player movement on the court out."""
 
+import queue
+import threading
 import time
 from collections import defaultdict
 from collections.abc import Callable, Iterator
@@ -20,7 +22,7 @@ from tactics.perception.court import (
     project,
     smooth_fits,
 )
-from tactics.perception.shots import find_cuts, shot_ids
+from tactics.perception.shots import Cuts, shot_ids
 from tactics.perception.teams import assign_teams, jersey_colors, jersey_crop, typical_jerseys
 from tactics.perception.track import Tracklet, ball_handler, relink, resample, steady_handler
 from tactics.tracking.schema import FPS, UNKNOWN, CourtTracks
@@ -88,11 +90,46 @@ def read_batches(
         capture.release()
 
 
+def ahead(items: Iterator, size: int = 6) -> Iterator:
+    """Run an iterator in a background thread, so reading video overlaps with the detectors."""
+    ready: queue.Queue = queue.Queue(size)
+    stop = threading.Event()
+
+    def put(item) -> None:
+        while not stop.is_set():
+            try:
+                return ready.put(item, timeout=0.1)
+            except queue.Full:
+                pass
+
+    def fill() -> None:
+        try:
+            for item in items:
+                put((item, None))
+                if stop.is_set():
+                    return
+            put((None, StopIteration()))
+        except BaseException as error:  # noqa: BLE001 raised again in the reading thread
+            put((None, error))
+
+    threading.Thread(target=fill, daemon=True).start()
+    try:
+        while True:
+            item, error = ready.get()
+            if isinstance(error, StopIteration):
+                return
+            if error:
+                raise error
+            yield item
+    finally:
+        stop.set()
+
+
 def analyze(
     video: Path,
     objects: Callable,
     court: Callable,
-    batch: int = 8,
+    batch: int = 16,
     progress: Callable[[float], None] | None = None,
 ) -> Analysis:
     """`objects` and `court` are the detectors, passed in so tests can replace them."""
@@ -106,8 +143,7 @@ def analyze(
 
     fps, count = video_info(video)
     stride = max(1, round(fps / ANALYSIS_FPS))
-    with timed("cuts"):
-        cuts = find_cuts(video)
+    search = Cuts(video)
 
     def new_tracker():
         return ByteTrackTracker(
@@ -121,13 +157,18 @@ def analyze(
     raw_fits: list[CourtFit | None] = []
     crops, crop_ids, last_crop, size = [], [], {}, (1, 1)
 
-    for numbers, frames in read_batches(video, stride, batch):
-        rgb = [cv2.cvtColor(f, cv2.COLOR_BGR2RGB) for f in frames]
+    batches = (
+        (numbers, frames, [cv2.cvtColor(f, cv2.COLOR_BGR2RGB) for f in frames])
+        for numbers, frames in read_batches(video, stride, batch)
+    )
+    for numbers, frames, rgb in ahead(batches):
         size = (frames[0].shape[1], frames[0].shape[0])
         with timed("objects"):
             found = objects(rgb)
         with timed("court"):
             landmarks = court(frames)
+        with timed("cuts"):
+            cuts = search.until(numbers[-1])
         for number, frame, seen, (points, confidence) in zip(
             numbers, rgb, found, landmarks, strict=True
         ):
