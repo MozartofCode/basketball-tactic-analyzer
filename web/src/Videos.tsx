@@ -53,9 +53,10 @@ export function Upload({ test = false, onDone }: { test?: boolean; onDone: (game
   const [error, setError] = useState("");
   const [over, setOver] = useState(false);
   useEffect(() => () => cancel.current?.(), []);
-  const popup = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    if (error && !popup.current?.open) popup.current?.showModal();
+    if (!error) return;
+    const timer = setTimeout(() => setError(""), 8000);
+    return () => clearTimeout(timer);
   }, [error]);
 
   async function send(file: File | undefined) {
@@ -81,7 +82,7 @@ export function Upload({ test = false, onDone }: { test?: boolean; onDone: (game
 
   return (
     <div
-      className={`drop${over ? " over" : ""}`}
+      className={`drop${over ? " over" : ""}${error ? " bad" : ""}`}
       onDragOver={(e) => {
         e.preventDefault();
         setOver(true);
@@ -107,11 +108,15 @@ export function Upload({ test = false, onDone }: { test?: boolean; onDone: (game
           <button className="quiet" onClick={() => cancel.current?.()}>Cancel upload</button>
         </>
       )}
-      <dialog ref={popup} className="popup" onClose={() => setError("")}>
-        <h2>That Video Didn't Work</h2>
-        <p>{error}</p>
-        <form method="dialog"><button className="primary" autoFocus>OK</button></form>
-      </dialog>
+      {error && (
+        <p className="oops" role="alert">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7.500v5M12 16v.010" /></svg>
+          {error}
+          <button aria-label="Dismiss" onClick={() => setError("")}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" /></svg>
+          </button>
+        </p>
+      )}
       <input
         ref={input}
         type="file"

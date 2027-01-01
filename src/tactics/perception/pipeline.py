@@ -1,11 +1,8 @@
 """Broadcast video in, player movement on the court out."""
 
-import queue
-import threading
 import time
 from collections import defaultdict
 from collections.abc import Callable, Iterator
-from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -23,7 +20,7 @@ from tactics.perception.court import (
     project,
     smooth_fits,
 )
-from tactics.perception.shots import Cuts, shot_ids
+from tactics.perception.shots import find_cuts, shot_ids
 from tactics.perception.teams import assign_teams, jersey_colors, jersey_crop, typical_jerseys
 from tactics.perception.track import Tracklet, ball_handler, relink, resample, steady_handler
 from tactics.tracking.schema import FPS, UNKNOWN, CourtTracks
@@ -91,46 +88,11 @@ def read_batches(
         capture.release()
 
 
-def ahead(items: Iterator, size: int = 6) -> Iterator:
-    """Run an iterator in a background thread, so reading video overlaps with the detectors."""
-    ready: queue.Queue = queue.Queue(size)
-    stop = threading.Event()
-
-    def put(item) -> None:
-        while not stop.is_set():
-            try:
-                return ready.put(item, timeout=0.1)
-            except queue.Full:
-                pass
-
-    def fill() -> None:
-        try:
-            for item in items:
-                put((item, None))
-                if stop.is_set():
-                    return
-            put((None, StopIteration()))
-        except BaseException as error:  # noqa: BLE001 raised again in the reading thread
-            put((None, error))
-
-    threading.Thread(target=fill, daemon=True).start()
-    try:
-        while True:
-            item, error = ready.get()
-            if isinstance(error, StopIteration):
-                return
-            if error:
-                raise error
-            yield item
-    finally:
-        stop.set()
-
-
 def analyze(
     video: Path,
     objects: Callable,
     court: Callable,
-    batch: int = 16,
+    batch: int = 8,
     progress: Callable[[float], None] | None = None,
 ) -> Analysis:
     """`objects` and `court` are the detectors, passed in so tests can replace them."""
@@ -144,7 +106,8 @@ def analyze(
 
     fps, count = video_info(video)
     stride = max(1, round(fps / ANALYSIS_FPS))
-    search = Cuts(video)
+    with timed("cuts"):
+        cuts = find_cuts(video)
 
     def new_tracker():
         return ByteTrackTracker(
@@ -158,58 +121,49 @@ def analyze(
     raw_fits: list[CourtFit | None] = []
     crops, crop_ids, last_crop, size = [], [], {}, (1, 1)
 
-    batches = (
-        (numbers, frames, [cv2.cvtColor(f, cv2.COLOR_BGR2RGB) for f in frames])
-        for numbers, frames in read_batches(video, stride, batch)
-    )
-    pool = ThreadPoolExecutor(1)
-    try:
-        for numbers, frames, rgb in ahead(batches):
-            size = (frames[0].shape[1], frames[0].shape[0])
-            with timed("detectors"):  # both at once: each leaves the GPU idle part of the time
-                wait = pool.submit(court, frames)
-                found, landmarks = objects(rgb), wait.result()
-            with timed("cuts"):
-                cuts = search.until(numbers[-1])
-            for number, frame, seen, (points, confidence) in zip(
-                numbers, rgb, found, landmarks, strict=True
-            ):
-                now, shot = number / fps, int(shot_ids(np.array([number]), cuts)[0])
-                if observations and shot != observations[-1].shot:
-                    tracker, id_offset = new_tracker(), highest + 1
-                with timed("tracking"):
-                    seen.players.data = {"has_ball": seen.has_ball}
-                    players = tracker.update(seen.players)
-                    if len(players):
-                        players = players[players.tracker_id >= 0]
-                fit = fit_court(points, confidence)
-                raw_fits.append(fit)
-                ids = np.array([], dtype=int)
+    for numbers, frames in read_batches(video, stride, batch):
+        rgb = [cv2.cvtColor(f, cv2.COLOR_BGR2RGB) for f in frames]
+        size = (frames[0].shape[1], frames[0].shape[0])
+        with timed("objects"):
+            found = objects(rgb)
+        with timed("court"):
+            landmarks = court(frames)
+        for number, frame, seen, (points, confidence) in zip(
+            numbers, rgb, found, landmarks, strict=True
+        ):
+            now, shot = number / fps, int(shot_ids(np.array([number]), cuts)[0])
+            if observations and shot != observations[-1].shot:
+                tracker, id_offset = new_tracker(), highest + 1
+            with timed("tracking"):
+                seen.players.data = {"has_ball": seen.has_ball}
+                players = tracker.update(seen.players)
                 if len(players):
-                    ids = players.tracker_id.astype(int) + id_offset
-                    highest = max(highest, int(ids.max()))
-                has_ball = np.asarray(players.data.get("has_ball", np.zeros(len(ids))), dtype=bool)
-                observations.append(
-                    Observation(
-                        number, now, shot, players.xyxy, ids, seen.ball,
-                        ball_handler(players.xyxy, has_ball, seen.ball),
-                    )
+                    players = players[players.tracker_id >= 0]
+            fit = fit_court(points, confidence)
+            raw_fits.append(fit)
+            ids = np.array([], dtype=int)
+            if len(players):
+                ids = players.tracker_id.astype(int) + id_offset
+                highest = max(highest, int(ids.max()))
+            has_ball = np.asarray(players.data.get("has_ball", np.zeros(len(ids))), dtype=bool)
+            observations.append(
+                Observation(
+                    number, now, shot, players.xyxy, ids, seen.ball,
+                    ball_handler(players.xyxy, has_ball, seen.ball),
                 )
-                if fit is None:
-                    continue
-                feet = project(fit.image_to_court, _feet(players.xyxy))
-                for box, track, inside in zip(players.xyxy, ids, on_court(feet), strict=True):
-                    if inside and now - last_crop.get(track, -1e9) >= CROP_INTERVAL:
-                        crop = jersey_crop(frame, box)
-                        if crop is not None:
-                            crops.append(crop)
-                            crop_ids.append(int(track))
-                            last_crop[track] = now
-            if progress:
-                progress(min(1.0, numbers[-1] / max(count, 1)))
-    finally:
-        search.close()
-        pool.shutdown(cancel_futures=True)
+            )
+            if fit is None:
+                continue
+            feet = project(fit.image_to_court, _feet(players.xyxy))
+            for box, track, inside in zip(players.xyxy, ids, on_court(feet), strict=True):
+                if inside and now - last_crop.get(track, -1e9) >= CROP_INTERVAL:
+                    crop = jersey_crop(frame, box)
+                    if crop is not None:
+                        crops.append(crop)
+                        crop_ids.append(int(track))
+                        last_crop[track] = now
+        if progress:
+            progress(min(1.0, numbers[-1] / max(count, 1)))
 
     shots = join_false_cuts(np.array([o.shot for o in observations]), raw_fits, size)
     for seen, shot in zip(observations, shots, strict=True):
