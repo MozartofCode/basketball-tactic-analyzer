@@ -49,14 +49,6 @@ export function Landing() {
               Browse 30 teams
             </a>
           </p>
-          <ul className="trust">
-            {["No sign-up", "No tracking", "Deleted after 24 hours"].map((promise) => (
-              <li key={promise}>
-                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-8" /></svg>
-                {promise}
-              </li>
-            ))}
-          </ul>
         </div>
         <Reel reel={reel} />
       </section>

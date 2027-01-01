@@ -240,11 +240,8 @@ kbd { display: inline-block; min-width: 1.6rem; padding: 0 0.35rem; border: 1px 
 .second.big:hover .stack .badge:nth-child(4) { transform: translateX(0.3rem); }
 .second.big { display: inline-flex; padding: calc(1rem - 2px) 1.7rem calc(1rem - 2px) 1.2rem; }
 .big:hover { transform: translateY(-3px); box-shadow: 0 1rem 1.5rem -0.75rem rgb(23 35 60 / 0.5); }
-.big svg, .trust svg { flex: none; width: 1.2rem; height: 1.2rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.18s; }
+.big svg { flex: none; width: 1.2rem; height: 1.2rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.18s; }
 .big:hover > svg { transform: translateY(-3px); }
-.trust { display: flex; flex-wrap: wrap; gap: 0.3rem 1.4rem; margin-top: 1.4rem; color: var(--faint); }
-.trust li { display: flex; align-items: center; gap: 0.35rem; font-size: 1rem; }
-.trust svg { width: 1rem; height: 1rem; color: var(--green); stroke-width: 2.6; }
 .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 1rem; }
 .second { display: inline-block; padding: calc(0.7rem - 2px) 1.4rem; border: 2px solid var(--ink); border-radius: 6px; font-weight: 650; text-decoration: none; }
 .second:hover { background: var(--ink); color: #fff; }
@@ -277,10 +274,6 @@ kbd { display: inline-block; min-width: 1.6rem; padding: 0 0.35rem; border: 1px 
   .hero h1 span > span { display: inline-block; animation: word 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: calc(var(--i) * 70ms); }
   .hero .lead, .hero .actions { animation: rise 0.6s 0.5s ease-out both; }
   .marked path { stroke-dashoffset: 1; animation: draw 0.7s 0.9s ease-out forwards; }
-  .trust li { animation: rise 0.5s ease-out both; }
-  .trust li:nth-child(1) { animation-delay: 0.8s; }
-  .trust li:nth-child(2) { animation-delay: 0.92s; }
-  .trust li:nth-child(3) { animation-delay: 1.04s; }
   .reel { animation: rise 0.8s 0.2s ease-out both; }
   .about { animation: rise 0.35s ease-out both; }
   .reveal > * { opacity: 0; transform: translateY(2rem); transition: opacity 0.7s ease-out, transform 0.7s ease-out; }
