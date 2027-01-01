@@ -1,7 +1,8 @@
 import { useMemo, useRef, useState } from "react";
 import { PLAY_NAMES, PLAY_NOTES, type Game, type Play } from "./api";
 import { Count, order, Reveal } from "./motion";
-import { TEAMS, useExamples } from "./nba";
+import { Badge } from "./Badge";
+import { BY_CODE, TEAMS, useExamples } from "./nba";
 
 type Shown = { play: Play; game: Game };
 
@@ -22,26 +23,34 @@ export function Landing() {
       <section className="hero">
         <div>
           <h1 aria-label="Turn game film into a playbook">
-            {"Turn game film into a playbook".split(" ").map((word, i, all) => (
-              <span key={i} aria-hidden="true">
-                <span style={order(i)} className={i === all.length - 1 ? "mark-up" : undefined}>{word}</span>{" "}
-              </span>
+            {"Turn game film into a".split(" ").map((word, i) => (
+              <span key={i} aria-hidden="true"><span style={order(i)}>{word}</span> </span>
             ))}
+            <span className="marked" aria-hidden="true">
+              <span style={order(5)}>playbook</span>
+              <svg viewBox="0 0 300 24" preserveAspectRatio="none">
+                <path d="M4 15C52 5 98 20 148 11S246 5 296 13" pathLength={1} />
+              </svg>
+            </span>
           </h1>
           <p className="lead">
-            Drop in a broadcast clip. Hoop Lens follows all ten players, spots every pick and roll,
-            handoff, isolation, post-up and off-ball screen, and hands each one back as its own clip
-            with the play drawn on it.
+            Drop in a game clip. Hoop Lens tracks all ten players and hands back every play
+            as its own clip, drawn the way a coach would draw it.
           </p>
           <p className="actions">
             <a className="primary big" href="#/analyze">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 13V3M6 7l4-4 4 4M3 13v4h14v-4" /></svg>
               Analyze a video
-              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5" /></svg>
             </a>
-            <a className="second big" href="#/teams">Browse 30 teams</a>
+            <a className="second big" href="#/teams">
+              <span className="stack" aria-hidden="true">
+                {["lal", "bos", "gsw", "nyk"].map((code) => <Badge key={code} team={BY_CODE.get(code)!} />)}
+              </span>
+              Browse 30 teams
+            </a>
           </p>
           <ul className="trust">
-            {["No sign-up", "No tracking", "Your video is deleted after 24 hours"].map((promise) => (
+            {["No sign-up", "No tracking", "Deleted after 24 hours"].map((promise) => (
               <li key={promise}>
                 <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-8" /></svg>
                 {promise}
