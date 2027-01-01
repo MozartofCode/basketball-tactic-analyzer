@@ -42,25 +42,7 @@ CREATE TABLE IF NOT EXISTS cards (
     play TEXT NOT NULL, team INTEGER NOT NULL, team_name TEXT NOT NULL, game_name TEXT NOT NULL,
     start REAL NOT NULL, diagram TEXT NOT NULL, created REAL NOT NULL
 );
--- A coach's starred plays and notes on one link for the team. Kept after the video is deleted.
-CREATE TABLE IF NOT EXISTS playbooks (
-    id TEXT PRIMARY KEY, key TEXT NOT NULL,  -- the key lets the coach read the replies
-    game TEXT NOT NULL UNIQUE, title TEXT NOT NULL, created REAL NOT NULL
-);
-CREATE TABLE IF NOT EXISTS pages (
-    id INTEGER PRIMARY KEY, playbook TEXT NOT NULL REFERENCES playbooks(id) ON DELETE CASCADE,
-    source INTEGER NOT NULL,  -- the play it was copied from
-    play TEXT NOT NULL, team INTEGER NOT NULL, team_name TEXT NOT NULL, start REAL NOT NULL,
-    diagram TEXT NOT NULL, note TEXT NOT NULL, UNIQUE (playbook, source)
-);
--- What players send back: that they opened it, "got it" on a play, or a question about one.
-CREATE TABLE IF NOT EXISTS replies (
-    id INTEGER PRIMARY KEY, playbook TEXT NOT NULL REFERENCES playbooks(id) ON DELETE CASCADE,
-    page INTEGER REFERENCES pages(id) ON DELETE CASCADE, name TEXT NOT NULL, kind TEXT NOT NULL,
-    text TEXT NOT NULL DEFAULT '', created REAL NOT NULL
-);
 """
-MAX_REPLIES = 500  # for one playbook, so a public link can't be used to fill the disk
 
 
 class Store:
@@ -111,19 +93,8 @@ class Store:
             db.execute(
                 "INSERT INTO games (id, name, source, seconds, created, test, train, example,"
                 " away, home, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (
-                    game,
-                    name,
-                    source,
-                    seconds,
-                    time.time(),
-                    test,
-                    train,
-                    example,
-                    away,
-                    home,
-                    "done" if train else "queued",
-                ),
+                (game, name, source, seconds, time.time(), test, train, example, away, home,
+                 "done" if train else "queued"),
             )
 
     def games(self, test: bool = False) -> list[dict]:
@@ -232,97 +203,6 @@ class Store:
                 " WHERE id = ?", (card,),
             ).fetchone()  # fmt: skip
             return {**dict(row), "diagram": json.loads(row["diagram"])} if row else None
-
-    def publish(self, game: dict) -> dict:
-        """Copy the game's starred plays into its playbook, making it on the first call.
-
-        Publishing again updates the same link: notes change, unstarred plays leave with their
-        replies, and the replies to plays that stay are kept.
-        """
-        plays = [p for p in game["plays"] if p["starred"]]
-        names = (game["team_a"], game["team_b"])
-        with self._open() as db:
-            db.execute(
-                "INSERT OR IGNORE INTO playbooks (id, key, game, title, created)"
-                " VALUES (?, ?, ?, ?, ?)",
-                (secrets.token_urlsafe(8), secrets.token_urlsafe(16), game["id"], game["name"],
-                 time.time()),
-            )  # fmt: skip
-            db.execute("UPDATE playbooks SET title = ? WHERE game = ?", (game["name"], game["id"]))
-            book = db.execute(
-                "SELECT id, key FROM playbooks WHERE game = ?", (game["id"],)
-            ).fetchone()
-            kept = ", ".join("?" * len(plays))
-            db.execute(
-                f"DELETE FROM pages WHERE playbook = ? AND source NOT IN ({kept})",
-                (book["id"], *(p["id"] for p in plays)),
-            )
-            db.executemany(
-                "INSERT INTO pages (playbook, source, play, team, team_name, start, diagram, note)"
-                " VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (playbook, source) DO UPDATE SET"
-                " note = excluded.note, team_name = excluded.team_name",
-                [
-                    (book["id"], p["id"], p["play"], p["team"], names[p["team"]], p["start"],
-                     json.dumps(p["diagram"]), p["note"])
-                    for p in plays
-                ],
-            )  # fmt: skip
-            return dict(book)
-
-    def playbook_of(self, game: str) -> dict | None:
-        """The link and the coach's key of a game's playbook, if it has been shared."""
-        with self._open() as db:
-            row = db.execute("SELECT id, key FROM playbooks WHERE game = ?", (game,)).fetchone()
-            return dict(row) if row else None
-
-    def playbook(self, playbook: str) -> dict | None:
-        """A playbook with its pages in game order and every reply, oldest first."""
-        with self._open() as db:
-            row = db.execute("SELECT * FROM playbooks WHERE id = ?", (playbook,)).fetchone()
-            if row is None:
-                return None
-            pages = db.execute(
-                "SELECT id, play, team, team_name, start, diagram, note FROM pages"
-                " WHERE playbook = ? ORDER BY start", (playbook,),
-            )  # fmt: skip
-            replies = db.execute(
-                "SELECT id, page, name, kind, text, created FROM replies"
-                " WHERE playbook = ? ORDER BY id", (playbook,),
-            )  # fmt: skip
-            return {
-                **dict(row),
-                "pages": [{**dict(p), "diagram": json.loads(p["diagram"])} for p in pages],
-                "replies": [dict(r) for r in replies],
-            }
-
-    def reply(self, playbook: str, page: int | None, name: str, kind: str, text: str) -> bool:
-        """False when the page isn't in this playbook or the playbook is full.
-
-        A person opens a playbook once and gets a play once, so repeats are not saved again.
-        """
-        with self._open() as db:
-            if (
-                page is not None
-                and not db.execute(
-                    "SELECT 1 FROM pages WHERE id = ? AND playbook = ?", (page, playbook)
-                ).fetchone()
-            ):
-                return False
-            if kind != "question" and db.execute(
-                "SELECT 1 FROM replies WHERE playbook = ? AND page IS ? AND kind = ?"
-                " AND name = ? COLLATE NOCASE", (playbook, page, kind, name),
-            ).fetchone():  # fmt: skip
-                return True
-            count = db.execute(
-                "SELECT COUNT(*) FROM replies WHERE playbook = ?", (playbook,)
-            ).fetchone()[0]
-            if count >= MAX_REPLIES:
-                return False
-            db.execute(
-                "INSERT INTO replies (playbook, page, name, kind, text, created)"
-                " VALUES (?, ?, ?, ?, ?, ?)", (playbook, page, name, kind, text, time.time()),
-            )  # fmt: skip
-            return True
 
     def update(self, game: str, **values) -> bool:
         """False when the game has been deleted. Column names come from code, never from users."""

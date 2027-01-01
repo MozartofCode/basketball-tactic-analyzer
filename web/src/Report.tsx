@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { clock, getGame, getShared, PLAY_NAMES, publishPlaybook, tagPlay, type Game, type Play, type Shared, type Tags } from "./api";
+import { clock, getGame, PLAY_NAMES, tagPlay, type Game, type Play, type Tags } from "./api";
 import { Court, Diagram, place } from "./Diagram";
-import { Replies, usePlaybook } from "./Playbook";
 
 type Point = [number, number];
 
@@ -12,7 +11,6 @@ const COLORS: Record<string, string> = {
   post_up: "#157a4a",
   off_ball_screen: "#1a6fb0",
 };
-const LOCAL = ["localhost", "127.0.0.1"].includes(location.hostname);
 const named = (play: string) => PLAY_NAMES[play] ?? play;
 function groups<T>(items: T[], key: (item: T) => string): [string, T[]][] {
   const found = new Map<string, T[]>();
@@ -27,16 +25,12 @@ export function Report({ id }: { id: string }) {
   const [only, setOnly] = useState<string | null>(null);
   const [watching, setWatching] = useState<{ list: Play[]; at: number } | null>(null);
   const player = useRef<HTMLVideoElement>(null);
-  const [shared, setShared] = useState<Shared | null>(null);
-  const [copied, setCopied] = useState("");
-  const { book, load } = usePlaybook(shared?.id, shared?.key);
 
   useEffect(() => {
     getGame(id).then(
       setGame,
       (e: Error) => setError(e.message),
     );
-    getShared(id).then(setShared, () => {});
   }, [id]);
   useEffect(() => {
     document.title = game ? `Coach Report: ${game.name} | Hoop Lens` : "Hoop Lens";
@@ -80,11 +74,7 @@ export function Report({ id }: { id: string }) {
     const before = play;
     swap({ ...play, ...tags, starred: tags.starred === undefined ? play.starred : Number(tags.starred) });
     tagPlay(play.id, tags).then(
-      () => {
-        setError("");
-        // A shared playbook follows the stars and notes, so the team's link never goes stale.
-        if (shared) publishPlaybook(id).then(load, (e: Error) => setError(e.message));
-      },
+      () => setError(""),
       (e: Error) => {
         swap(before);
         setError(e.message);
@@ -98,21 +88,6 @@ export function Report({ id }: { id: string }) {
   }
 
   const now = watching?.list[watching.at];
-  const starred = plays.filter((p) => p.starred).length;
-  const link = shared && `${location.origin}/playbook/${shared.id}`;
-
-  function share() {
-    publishPlaybook(id).then(
-      (made) => (setShared(made), setError("")),
-      (e: Error) => setError(e.message),
-    );
-  }
-  function copy(text: string, what: string) {
-    navigator.clipboard.writeText(text).then(
-      () => setCopied(`${what} copied.${LOCAL ? " It only opens on this computer until the site is online." : ""}`),
-      () => setCopied("Copying didn't work. Select the link and copy it."),
-    );
-  }
 
 
   return (
@@ -164,42 +139,6 @@ export function Report({ id }: { id: string }) {
 
           </div>
 
-          <section className="panel team no-print">
-            <h2>Team Playbook</h2>
-            {!shared && (
-              <>
-                <p>
-                  Star the plays your team should study and add a note to each. Your players get one
-                  link with the drawings and your notes, never the footage, and can answer each play.
-                </p>
-                <button className="primary" onClick={share} disabled={starred === 0}>
-                  {starred === 0 ? "Star a play to share" : `Share ${starred} ${starred === 1 ? "play" : "plays"} with your team`}
-                </button>
-              </>
-            )}
-            {shared && link && (
-              <>
-                <p>
-                  Send this link to your players. It follows your stars and notes as you change them,
-                  and shows the drawings only, never the footage.
-                </p>
-                <div className="linkrow">
-                  <input aria-label="Link for your players" readOnly value={link} onFocus={(e) => e.currentTarget.select()} />
-                  <button className="primary" onClick={() => copy(link, "Player link")}>Copy link</button>
-                </div>
-                <p className="note">
-                  The video is deleted after 24 hours, and this report with it. To keep reading replies,{" "}
-                  <button className="quiet" onClick={() => copy(`${link}?coach=${shared.key}`, "Coach link")}>
-                    copy your private coach link
-                  </button>
-                  .
-                </p>
-                <p className="status" role="status">{copied}</p>
-                {book && <Replies book={book} />}
-              </>
-            )}
-          </section>
-
           <section className="panel">
             <h2>Plays</h2>
             <div className="mix no-print" role="group" aria-label="Show one kind of play">
@@ -236,7 +175,7 @@ export function Report({ id }: { id: string }) {
               <div className="scroll">
                 <table className="tags">
                     <thead>
-                      <tr><th className="no-print">Share</th><th>Clip</th><th>Play</th><th>Note</th></tr>
+                      <tr><th>Clip</th><th>Play</th><th>Note</th></tr>
                     </thead>
                     <tbody>
                       {shown.map((p) => (
@@ -256,16 +195,6 @@ function Row({ play, tag, watch }: { play: Play; tag: (tags: Tags) => void; watc
   const [note, setNote] = useState(play.note);
   return (
     <tr>
-      <td className="no-print">
-        <button
-          className="star"
-          aria-pressed={Boolean(play.starred)}
-          aria-label={`Share ${named(play.play)} at ${clock(play.start)} with your team`}
-          onClick={() => tag({ starred: !play.starred })}
-        >
-          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5l2.3 4.8 5.2.7-3.8 3.7.9 5.3L10 14.500 5.400 17l.9-5.300L2.500 8l5.200-.700z" /></svg>
-        </button>
-      </td>
       <td>
         <button className="clip no-print" aria-label={`Watch ${named(play.play)} at ${clock(play.start)}`} onClick={watch}>
           <Diagram paths={play.diagram} />

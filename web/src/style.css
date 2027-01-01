@@ -428,47 +428,6 @@ button.second:disabled { opacity: 0.4; cursor: default; }
 .tags input { width: 100%; min-width: 7rem; }
 .tags select:hover, .tags input:hover { border-color: var(--faint); }
 .coach video { max-width: 40rem; margin: 0 0 0.5rem; }
-.team p { max-width: 44rem; }
-.team .primary { margin-top: 1rem; }
-.linkrow { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
-.linkrow input { flex: 1 1 16rem; min-width: 0; padding: 0.6rem 0.75rem; background: var(--board); border: 2px solid var(--line); border-radius: 6px; }
-.linkrow .primary { margin: 0; }
-.team .quiet { padding: 0; color: var(--green); font-weight: 600; }
-.team .status { min-height: 0; margin: 0.4rem 0 0; color: var(--green); }
-.star { display: grid; padding: 0.35rem; background: none; border: 0; border-radius: 6px; color: var(--line); }
-.star svg { width: 1.6rem; height: 1.6rem; fill: none; stroke: var(--faint); stroke-width: 1.5; stroke-linejoin: round; transition: transform 0.2s; }
-.star:hover svg { stroke: var(--ink); transform: scale(1.12); }
-.star[aria-pressed="true"] svg { fill: #e8a317; stroke: #b97d0a; }
-.replies { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--line); }
-.book .replies { margin-top: 0; padding-top: 0; border: 0; }
-.replies ol { display: grid; gap: 0.9rem; margin: 0.9rem 0 0; padding: 0; list-style: none; }
-.replies h3 { font-size: 1.375rem; }
-.replies h3 span { font: 400 0.9375rem "Sofia Sans Variable", sans-serif; color: var(--faint); font-variant-numeric: tabular-nums; }
-.replies .asked { margin-top: 0.3rem; padding: 0.5rem 0.75rem; background: var(--board); border-radius: 8px; overflow-wrap: anywhere; }
-
-/* A team playbook, as players open it */
-.book { display: grid; gap: 1rem; max-width: 34rem; margin: 0 auto; padding: clamp(1rem, 3vw, 2rem) 1rem 3rem; }
-.book > * { min-width: 0; }
-.book h1 { font-size: clamp(2.25rem, 8vw, 3.25rem); font-weight: 850; overflow-wrap: anywhere; }
-.book h2 { margin-bottom: 0.75rem; font-size: 1.75rem; font-weight: 850; }
-.kicker { color: var(--green); font: 850 1.25rem/1.2 var(--title); letter-spacing: 0.08em; text-transform: uppercase; }
-.book canvas { display: block; width: 100%; height: auto; border-radius: 14px; box-shadow: 0 1.5rem 2.5rem -1.5rem rgb(23 35 60 / 0.5); }
-.pager { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; font-weight: 650; font-variant-numeric: tabular-nums; }
-.pager button { background: var(--sheet); }
-.pager button:disabled { opacity: 0.35; cursor: default; background: none; color: inherit; }
-.book blockquote { margin: 0; padding: 0.9rem 1.1rem; background: var(--sheet); border-left: 5px solid var(--green); border-radius: 4px 10px 10px 4px; font-size: 1.125rem; overflow-wrap: anywhere; }
-.book blockquote b { display: block; color: var(--green); font-size: 0.875rem; letter-spacing: 0.06em; text-transform: uppercase; }
-.answer { display: grid; gap: 0.6rem; }
-.answer .primary { display: flex; justify-content: center; align-items: center; gap: 0.5rem; padding-block: 0.85rem; font-size: 1.125rem; }
-.answer .primary svg { width: 1.3rem; height: 1.3rem; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-.answer .primary[aria-pressed="true"] { opacity: 1; background: #d9efe2; color: #0f6139; }
-.answer form, .who { flex-wrap: nowrap; }
-.answer form input, .who input { flex: 1; width: auto; min-width: 0; padding: 0.6rem 0.75rem; border-color: var(--line); }
-.answer form button:disabled { opacity: 0.4; cursor: default; }
-.answer .status { min-height: 1.5em; margin: 0; color: var(--green); }
-.who { width: 100%; }
-.who .primary { border: 0; }
-.who .primary:hover { background: #0f6139; }
 .only-print { display: none; }
 @media print {
   .no-print, .site, .coach video { display: none !important; }

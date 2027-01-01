@@ -4,7 +4,6 @@ import asyncio
 import contextlib
 import html
 import multiprocessing
-import secrets
 import shutil
 import subprocess
 import tempfile
@@ -45,15 +44,6 @@ class Tags(BaseModel):
     coverage: Literal["", "switch", "drop", "hedge", "trap", "under"] | None = None
     note: str | None = Field(None, max_length=500)
     starred: bool | None = None
-
-
-class Reply(BaseModel):
-    """What a player sends back from a playbook."""
-
-    name: str = Field(min_length=1, max_length=40)
-    kind: Literal["open", "got_it", "question"]
-    page: int | None = None
-    text: str = Field("", max_length=500)
 
 
 class Label(BaseModel):
@@ -259,14 +249,20 @@ def create_app(home: Path = Path("data/games"), start_worker: bool = True) -> Fa
             raise HTTPException(404, "This play card doesn't exist.")
         return found
 
-    def titled(found: bool, title: str = "", about: str = "") -> HTMLResponse:
-        """The website, titled for what a link shows so that a pasted link says what it is."""
-        page = WEB / "index.html"
+    @app.get("/play/{card}")
+    def card_page(card: str):
+        """The website, titled for this card so a pasted link shows what it is."""
+        page, found = WEB / "index.html", store.card(card)
         if not page.exists():
             raise HTTPException(404, "The website isn't built.")
         text = page.read_text()
         if found:
-            title, about = html.escape(title, quote=True), html.escape(about, quote=True)
+            name = found["play"].replace("_", " ").capitalize()
+            title = html.escape(f"{name}: {found['team_name']} | Hoop Lens", quote=True)
+            about = html.escape(
+                f"An animated drawing of a {name.lower()} found in {found['game_name']}"
+                " by Hoop Lens, which finds the plays in basketball video.", quote=True,
+            )  # fmt: skip
             tags = (
                 f"<title>{title}</title>"
                 f'<meta name="description" content="{about}" />'
@@ -276,75 +272,6 @@ def create_app(home: Path = Path("data/games"), start_worker: bool = True) -> Fa
             )
             text = text.replace("<title>Hoop Lens</title>", tags, 1)
         return HTMLResponse(text, status_code=200 if found else 404)
-
-    @app.get("/play/{card}")
-    def card_page(card: str):
-        found = store.card(card)
-        if not found:
-            return titled(False)
-        name = found["play"].replace("_", " ").capitalize()
-        return titled(
-            True,
-            f"{name}: {found['team_name']} | Hoop Lens",
-            f"An animated drawing of a {name.lower()} found in {found['game_name']}"
-            " by Hoop Lens, which finds the plays in basketball video.",
-        )
-
-    @app.get("/api/games/{game}/playbook")
-    def shared_playbook(game: str):
-        """The game's playbook link and the coach's key, or null before it is shared."""
-        return store.playbook_of(find(game)["id"])
-
-    @app.post("/api/games/{game}/playbook")
-    def publish(game: str):
-        """Put the starred plays and their notes on one link for the team, or update that link."""
-        found = find(game)
-        # An empty playbook is only refused the first time: unstarring the last play updates it.
-        if not any(p["starred"] for p in found["plays"]) and not store.playbook_of(found["id"]):
-            raise HTTPException(400, "Star at least one play to share with your team.")
-        return store.publish(found)
-
-    @app.get("/api/playbooks/{playbook}")
-    def read_playbook(playbook: str, key: str = ""):
-        """What players see. With the coach's key, also what the players sent back."""
-        found = store.playbook(playbook)
-        if found is None:
-            raise HTTPException(404, "This playbook doesn't exist.")
-        coach = bool(key) and secrets.compare_digest(key, found["key"])
-        if key and not coach:
-            raise HTTPException(403, "This coach link isn't right. Open it from the coach report.")
-        shown = {k: found[k] for k in ("id", "title", "pages")}
-        return {**shown, "replies": found["replies"]} if coach else shown
-
-    @app.post("/api/playbooks/{playbook}/replies", status_code=201)
-    def reply(playbook: str, reply: Reply):
-        if store.playbook(playbook) is None:
-            raise HTTPException(404, "This playbook doesn't exist.")
-        name, text = reply.name.strip(), reply.text.strip()
-        if not name:
-            raise HTTPException(400, "Enter your first name.")
-        if (reply.kind == "open") != (reply.page is None):
-            raise HTTPException(400, "Choose the play this is about.")
-        if reply.kind == "question" and not text:
-            raise HTTPException(400, "Write your question first.")
-        saved = store.reply(
-            playbook, reply.page, name, reply.kind, text if reply.kind == "question" else ""
-        )
-        if not saved:
-            raise HTTPException(409, "This couldn't be sent. Ask your coach for a new link.")
-
-    @app.get("/playbook/{playbook}")
-    def playbook_page(playbook: str):
-        found = store.playbook(playbook)
-        if not found:
-            return titled(False)
-        count = len(found["pages"])
-        return titled(
-            True,
-            f"Team Playbook: {found['title']} | Hoop Lens",
-            f"{count} play{'' if count == 1 else 's'} from {found['title']}, drawn by Hoop Lens"
-            " with your coach's notes.",
-        )
 
     if WEB.exists():
         app.mount("/", StaticFiles(directory=WEB, html=True))

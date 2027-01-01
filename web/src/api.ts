@@ -132,28 +132,6 @@ export const tagPlay = (id: number, tags: Tags) =>
   });
 export const sharePlay = (id: number) => call<{ id: string }>(`/plays/${id}/share`, { method: "POST" });
 export const getCard = (id: string) => call<Card>(`/cards/${id}`);
-export type Page = Pick<Card, "play" | "team" | "team_name" | "start" | "diagram"> & { id: number; note: string };
-export type Reply = {
-  id: number;
-  page: number | null;
-  name: string;
-  kind: "open" | "got_it" | "question";
-  text: string;
-};
-/** A coach's starred plays on one link. The replies come only with the coach's key. */
-export type Playbook = { id: string; title: string; pages: Page[]; replies?: Reply[] };
-export type Shared = { id: string; key: string };
-
-export const getShared = (game: string) => call<Shared | null>(`/games/${game}/playbook`);
-export const publishPlaybook = (game: string) => call<Shared>(`/games/${game}/playbook`, { method: "POST" });
-export const getPlaybook = (id: string, key = "") =>
-  call<Playbook>(`/playbooks/${id}${key ? `?key=${encodeURIComponent(key)}` : ""}`);
-export const sendReply = (id: string, reply: Omit<Reply, "id" | "text"> & { text?: string }) =>
-  call<null>(`/playbooks/${id}/replies`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(reply),
-  });
 export const deleteGame = (id: string) => call<void>(`/games/${id}`, { method: "DELETE" });
 export const changeGame = (id: string, changes: Partial<Game>) =>
   call<Game>(`/games/${id}`, {
