@@ -3,17 +3,27 @@ import { uploadVideo, type Game } from "./api";
 
 export function Analyze() {
   return (
-    <main className="home">
+    <main className="home analyze">
       <h1>Analyze a video</h1>
-      <p className="lead">Add a game video. The app finds the plays and cuts a clip of each one.</p>
       <Upload onDone={(game) => (location.hash = `#/${game.id}`)} />
-      <p className="note empty">
-        Only add videos you have the right to use. Yours is deleted automatically after 24 hours.
-        See <a href="#/privacy">Privacy</a> and <a href="#/terms">Terms</a>.
-      </p>
-      <p className="note">
-        No video to hand? <a href="#/teams">Browse the team examples</a> to see what you get.
-      </p>
+      <ul className="promises">
+        <li>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+          <strong>Gone in 24 hours</strong>
+          <span>Your video and its clips are deleted automatically.</span>
+        </li>
+        <li>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.800-1.200-8-4.500-8-9V6z" /><path d="M8.500 12l2.500 2.500 4.500-5" /></svg>
+          <strong>Nothing collected</strong>
+          <span>No account, no email, no tracking.</span>
+        </li>
+        <li>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v12H4zM4 7l3-3h10l3 3M10 11l5 2.500-5 2.500z" /></svg>
+          <strong>Your footage only</strong>
+          <span>Add videos you have the right to use.</span>
+        </li>
+      </ul>
+      <p className="fine"><a href="#/privacy">Privacy</a> · <a href="#/terms">Terms</a></p>
     </main>
   );
 }
@@ -63,8 +73,10 @@ export function Upload({ test = false, onDone }: { test?: boolean; onDone: (game
       </svg>
       {share === null ? (
         <>
+          <svg className="drop-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4" /></svg>
+          <p className="drop-title">Drop a game video here</p>
           <button className="primary" onClick={() => input.current?.click()}>Choose a video</button>
-          <p>Main TV camera view, up to 15 minutes</p>
+          <p>Main TV camera view · up to 15 minutes</p>
         </>
       ) : (
         <>
