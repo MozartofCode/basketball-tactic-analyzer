@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { changeGame, clock, deleteGame, getGame, PLAY_NAMES, sharePlay, type Game, type Play } from "./api";
+import { clock, deleteGame, getGame, PLAY_NAMES, sharePlay, type Game, type Play } from "./api";
 import { Diagram } from "./Diagram";
 import { Jersey } from "./Jersey";
 import { Progress } from "./Videos";
@@ -36,7 +36,7 @@ export function GamePage({ id }: { id: string }) {
 
   if (!game) return <main className="narrow">{error && <p className="error" role="alert">{error}</p>}</main>;
   if (game.status === "done" && game.plays!.length > 0) {
-    return <Playbook game={game} onChange={setGame} />;
+    return <Playbook game={game} />;
   }
   return (
     <main className="narrow">
@@ -64,7 +64,7 @@ export function GamePage({ id }: { id: string }) {
   );
 }
 
-function Playbook({ game, onChange }: { game: Game; onChange: (game: Game) => void }) {
+function Playbook({ game }: { game: Game }) {
   const plays = game.plays!;
   const [chosen, setChosen] = useState<Play>(plays[0]);
   const [started, setStarted] = useState(false);
@@ -116,15 +116,7 @@ function Playbook({ game, onChange }: { game: Game; onChange: (game: Game) => vo
           {([0, 1] as const).map((side) => (
             <li key={side}>
               <Jersey game={game.id} side={side} />
-              <TeamName
-                side={side}
-                value={names[side]}
-                save={(name) =>
-                  changeGame(game.id, { [side === 0 ? "team_a" : "team_b"]: name }).then((g) =>
-                    onChange({ ...game, team_a: g.team_a, team_b: g.team_b }),
-                  )
-                }
-              />
+              <span className={`team-${side}`}>{names[side]}</span>
             </li>
           ))}
         </ul>
@@ -151,7 +143,6 @@ function Playbook({ game, onChange }: { game: Game; onChange: (game: Game) => vo
             </ul>
           </section>
         ))}
-        <p className="note">Click a play to watch it.</p>
         {!game.example && <Remove game={game} />}
       </div>
       <Summary game={game} />
@@ -176,7 +167,6 @@ function Share({ play }: { play: Play }) {
   return (
     <p className="share">
       <button className="second" onClick={share} disabled={busy}>Share this play</button>
-      <span className="note">Opens a drawing of this play to send as a link or a video.</span>
       {error && <span className="error" role="alert"> {error}</span>}
     </p>
   );
@@ -220,46 +210,6 @@ function Summary({ game }: { game: Game }) {
         <a className="primary" href={`#/report/${game.id}`}>Open the coach report</a>
       </p>
     </section>
-  );
-}
-
-function TeamName({ side, value, save }: { side: 0 | 1; value: string; save: (name: string) => Promise<void> }) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const [error, setError] = useState("");
-  if (draft === null) {
-    return (
-      <>
-        <span className={`team-${side}`}>{value}</span>
-        <button
-          className="quiet"
-          aria-label={`Rename ${value}`}
-          onClick={() => setDraft(/^Team \d$/.test(value) ? "" : value)}
-        >
-          Rename
-        </button>
-      </>
-    );
-  }
-  return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (!draft.trim()) return setDraft(null);
-        save(draft).then(() => setDraft(null), (e: Error) => setError(e.message));
-      }}
-    >
-      <input
-        autoFocus
-        value={draft}
-        maxLength={40}
-        aria-label={`Name for ${value}`}
-        placeholder="Team name"
-        onChange={(e) => setDraft(e.target.value)}
-        onKeyDown={(e) => e.key === "Escape" && setDraft(null)}
-      />
-      <button>Save name</button>
-      {error && <p className="error" role="alert">{error}</p>}
-    </form>
   );
 }
 
