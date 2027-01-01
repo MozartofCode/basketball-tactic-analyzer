@@ -83,11 +83,10 @@ function groups<T>(items: T[], key: (item: T) => string): [string, T[]][] {
   return [...found].sort((a, b) => b[1].length - a[1].length);
 }
 
-/** One game for a coaching staff: what each team ran, where, how it went, and a film session. */
+/** One game for a coaching staff: what was run, where, and how it went. */
 export function Report({ id }: { id: string }) {
   const [game, setGame] = useState<Game | null>(null);
   const [error, setError] = useState("");
-  const [team, setTeam] = useState<0 | 1>(0);
   const [only, setOnly] = useState<string | null>(null);
   const [starred, setStarred] = useState(false);
   const [watching, setWatching] = useState<{ list: Play[]; at: number } | null>(null);
@@ -95,10 +94,7 @@ export function Report({ id }: { id: string }) {
 
   useEffect(() => {
     getGame(id).then(
-      (g) => {
-        setGame(g);
-        if (g.plays?.length && !g.plays.some((p) => p.team === 0)) setTeam(1);
-      },
+      setGame,
       (e: Error) => setError(e.message),
     );
   }, [id]);
@@ -123,13 +119,10 @@ export function Report({ id }: { id: string }) {
   }
 
   const names = [game.team_a, game.team_b];
-  const all = game.plays;
-  const plays = all.filter((p) => p.team === team);
+  const plays = game.plays;
   const mix = groups(plays, (p) => p.play);
   const shown = plays.filter((p) => (!only || p.play === only) && (!starred || p.starred));
-  const film = all.filter((p) => p.starred);
   const rolls = plays.filter((p) => p.play === "pick_and_roll" && covered(p));
-  const guessed = rolls.filter((p) => !p.coverage).length;
   const starts = plays.flatMap((p) => {
     const main = p.diagram.find((path) => path.role);
     return main ? [{ play: p, at: place(main.points[0] as Point) }] : [];
@@ -163,24 +156,17 @@ export function Report({ id }: { id: string }) {
     <main className="coach">
       <header>
         <p className="no-print"><a href={`#/${game.id}`}>← Back to the clips</a></p>
-        <h1>Coach Report</h1>
-        <p className="lead">{game.name}<span className="only-print"> · {names[team]}</span></p>
-        <div className="actions no-print">
-          <div className="segments" role="group" aria-label="Team">
-            {([0, 1] as const).map((side) => (
-              <button key={side} aria-pressed={team === side} onClick={() => setTeam(side)}>
-                {names[side]}
-              </button>
-            ))}
+        <div className="top">
+          <div>
+            <h1>Coach Report</h1>
+            <p className="lead">{game.name}</p>
           </div>
+          <button className="primary no-print" onClick={() => print()}>Download report</button>
         </div>
         {error && <p className="error" role="alert">{error}</p>}
       </header>
 
-      {plays.length === 0 && <p>No plays were found for {names[team]}.</p>}
-
-      {plays.length > 0 && (
-        <>
+      <>
           <dl className="stats">
             <div><dt>{plays.length}</dt><dd>{plays.length === 1 ? "play found" : "plays found"}</dd></div>
             {total.tagged > 0 && (
@@ -230,7 +216,6 @@ export function Report({ id }: { id: string }) {
                     <div key={kind}><dt>{list.length}</dt><dd>{COVERAGES[kind]}</dd></div>
                   ))}
                 </dl>
-                {guessed > 0 && <p className="note">The app's guess until you set it.</p>}
               </section>
             )}
           </div>
@@ -272,52 +257,23 @@ export function Report({ id }: { id: string }) {
               <div className="scroll">
                 <table className="tags">
                     <thead>
-                      <tr><th>Clip</th><th>Play</th><th>Outcome</th><th>Defense</th><th>Note</th><th>Star</th></tr>
+                      <tr><th>Clip</th><th>Play</th><th>Team</th><th>Outcome</th><th>Defense</th><th>Note</th><th>Star</th></tr>
                     </thead>
                     <tbody>
                       {shown.map((p) => (
-                        <Row key={p.id} play={p} tag={(tags) => tag(p, tags)} watch={() => watch([p])} />
+                        <Row key={p.id} play={p} team={names[p.team]} tag={(tags) => tag(p, tags)} watch={() => watch([p])} />
                       ))}
                     </tbody>
                 </table>
               </div>
             )}
           </section>
-        </>
-      )}
-
-      <section className="panel">
-        <h2>Film Session</h2>
-        {film.length === 0 ? (
-          <p className="note">Star a play to add it here.</p>
-        ) : (
-          <>
-            <ol className="film">
-              {film.map((p) => (
-                <li key={p.id}>
-                  <b>{named(p.play)}</b> · <span className={`team-${p.team}`}>{names[p.team]}</span> · {clock(p.start)}
-                  {p.outcome && ` · ${OUTCOMES[p.outcome]}`}
-                  {p.note && ` · ${p.note}`}
-                </li>
-              ))}
-            </ol>
-            <div className="actions no-print">
-              <button className="primary" onClick={() => watch(film)}>
-                {film.length === 1 ? "Play" : `Play all ${film.length}`}
-              </button>
-            </div>
-          </>
-        )}
-      </section>
-
-      <p className="no-print end">
-        <button className="primary big" onClick={() => print()}>Download report</button>
-      </p>
+      </>
     </main>
   );
 }
 
-function Row({ play, tag, watch }: { play: Play; tag: (tags: Tags) => void; watch: () => void }) {
+function Row({ play, team, tag, watch }: { play: Play; team: string; tag: (tags: Tags) => void; watch: () => void }) {
   const [note, setNote] = useState(play.note);
   const hint = guess(play);
   return (
@@ -330,6 +286,7 @@ function Row({ play, tag, watch }: { play: Play; tag: (tags: Tags) => void; watc
         <span className="only-print">{clock(play.start)}</span>
       </td>
       <th>{named(play.play)}</th>
+      <td className={`team-${play.team}`}>{team}</td>
       <td>
         <select className="no-print" aria-label="Outcome" value={play.outcome} onChange={(e) => tag({ outcome: e.target.value })}>
           <option value="">Not set</option>
@@ -367,7 +324,7 @@ function Row({ play, tag, watch }: { play: Play; tag: (tags: Tags) => void; watc
         <button
           className="star"
           aria-pressed={!!play.starred}
-          aria-label={play.starred ? "Remove from the film session" : "Add to the film session"}
+          aria-label={play.starred ? "Remove the star" : "Star this play"}
           onClick={() => tag({ starred: !play.starred })}
         >
           ★
