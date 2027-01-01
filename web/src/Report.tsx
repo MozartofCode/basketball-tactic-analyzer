@@ -177,14 +177,14 @@ export function Report({ id }: { id: string }) {
 
   const now = watching?.list[watching.at];
 
+  const total = tally(plays);
+
   return (
     <main className="coach">
       <header>
         <p className="no-print"><a href={`#/${game.id}`}>← Back to the clips</a></p>
         <h1>Coach Report</h1>
-        <p className="lead">
-          {game.name} · {clock(game.seconds)} of video · {all.length === 1 ? "1 play" : `${all.length} plays`} found
-        </p>
+        <p className="lead">{game.name}</p>
         <div className="actions no-print">
           <div className="segments" role="group" aria-label="Team">
             {([0, 1] as const).map((side) => (
@@ -193,13 +193,9 @@ export function Report({ id }: { id: string }) {
               </button>
             ))}
           </div>
-          <button className="second" onClick={() => print()}>Print</button>
-          <button className="second" onClick={numbers}>Download numbers</button>
+          <button className="quiet" onClick={() => print()}>Print</button>
+          <button className="quiet" onClick={numbers}>Download spreadsheet</button>
         </div>
-        <p className="note">
-          The app finds about a third of the plays and gets some wrong, so use this to guide your own
-          viewing of the film rather than as a full count.
-        </p>
         {error && <p className="error" role="alert">{error}</p>}
       </header>
 
@@ -207,106 +203,68 @@ export function Report({ id }: { id: string }) {
 
       {plays.length > 0 && (
         <>
-          <section>
-            <h2><span className={`team-${team}`}>{names[team]}</span>: Play Mix</h2>
-            <div className="scroll">
-              <table>
-                <thead>
-                  <tr><th>Play</th><th>Found</th><th>Share</th><th>Scored</th><th>Points per play</th></tr>
-                </thead>
-                <tbody>
-                  {mix.map(([play, list]) => {
-                    const share = list.length / plays.length;
-                    const result = tally(list);
-                    return (
-                      <tr key={play}>
-                        <th>{named(play)}</th>
-                        <td>{list.length}</td>
-                        <td><i className="bar" style={{ width: `${share * 4}rem` }} />{Math.round(share * 100)}%</td>
-                        <td>{result.scored}</td>
-                        <td>{result.each}</td>
-                      </tr>
-                    );
-                  })}
-                  <tr>
-                    <th>All plays</th><td>{plays.length}</td><td>100%</td>
-                    <td>{tally(plays).scored}</td><td>{tally(plays).each}</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-            <p className="note">
-              Scored and points per play count only the plays you give an outcome under Every Play.
-              Free throws are not counted.
-            </p>
-          </section>
+          <dl className="stats">
+            <div><dt>{plays.length}</dt><dd>{plays.length === 1 ? "play found" : "plays found"}</dd></div>
+            <div><dt>{total.scored}</dt><dd>scored</dd></div>
+            <div><dt>{total.each}</dt><dd>points per play</dd></div>
+          </dl>
 
-          <section>
-            <h2>Where Plays Start</h2>
-            <div className="startmap">
-              <svg className="diagram" viewBox="-1 -1 52 49" role="img" aria-label="Half court with a dot where each play's main player started">
-                <Court />
-                {starts.map(({ play, at }) => (
-                  <circle key={play.id} className="start" cx={at[0]} cy={at[1]} r="1.5" fill={COLORS[play.play] ?? "#17233c"} />
-                ))}
-              </svg>
-              <div>
-                <p>
-                  Facing the basket, {names[team]} started {sides[0]} on the left, {sides[1]} in the
-                  middle and {sides[2]} on the right.
-                </p>
-                <p className="key">
-                  {mix.map(([play]) => (
-                    <span key={play}><i style={{ background: COLORS[play] ?? "#17233c" }} />{named(play)}</span>
-                  ))}
-                </p>
-                <p className="note">Each dot is where the play's main player was when it began.</p>
-              </div>
-            </div>
-          </section>
-
-          {rolls.length > 0 && (
-            <section>
-              <h2>How {names[1 - team]} Defended the Pick and Roll</h2>
-              <div className="scroll">
-                <table>
-                  <thead><tr><th>Defense</th><th>Times</th><th>Scored</th><th>Points per play</th></tr></thead>
-                  <tbody>
-                    {groups(rolls, covered).map(([kind, list]) => (
-                      <tr key={kind}>
-                        <th>{COVERAGES[kind]}</th><td>{list.length}</td>
-                        <td>{tally(list).scored}</td><td>{tally(list).each}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <p className="note">
-                {guessed > 0 &&
-                  `${guessed} of ${rolls.length} ${guessed === 1 ? "is" : "are"} the app's guess from where the defenders moved. The guess is a rule of thumb that has not been tested, so check it against the clip and set it yourself under Every Play. `}
-                Switch: the defenders trade players. Drop: the screener's defender waits near the
-                basket. Hedge: the screener's defender comes up to the screen.
-              </p>
-            </section>
-          )}
-
-          <section>
-            <h2>Every Play</h2>
-            <div className="actions no-print">
-              <div className="mix" role="group" aria-label="Show one kind of play">
-                <button aria-pressed={only === null} onClick={() => setOnly(null)}>All <b>{plays.length}</b></button>
+          <div className="panels">
+            <section className="panel">
+              <h2>Play Mix</h2>
+              <ul className="bars">
                 {mix.map(([play, list]) => (
-                  <button key={play} aria-pressed={only === play} onClick={() => setOnly(only === play ? null : play)}>
-                    {named(play)} <b>{list.length}</b>
-                  </button>
+                  <li key={play}>
+                    <span>{named(play)}</span>
+                    <i><b style={{ width: `${(list.length / plays.length) * 100}%`, background: COLORS[play] }} /></i>
+                    <strong>{list.length}</strong>
+                  </li>
                 ))}
-                <button aria-pressed={starred} onClick={() => setStarred(!starred)}>★ Film session only</button>
+              </ul>
+            </section>
+
+            <section className="panel">
+              <h2>Where Plays Start</h2>
+              <div className="startmap">
+                <svg className="diagram" viewBox="-1 -1 52 49" role="img" aria-label="Half court with a dot where each play started">
+                  <Court />
+                  {starts.map(({ play, at }) => (
+                    <circle key={play.id} className="start" cx={at[0]} cy={at[1]} r="1.6" fill={COLORS[play.play] ?? "#17233c"} />
+                  ))}
+                </svg>
+                <dl className="stats small">
+                  {["Left", "Middle", "Right"].map((side, i) => (
+                    <div key={side}><dt>{sides[i]}</dt><dd>{side}</dd></div>
+                  ))}
+                </dl>
               </div>
-              {shown.length > 0 && (
-                <a className="second" href={reel(shown)} download>
-                  Download {shown.length === 1 ? "this clip" : `these ${shown.length} clips as one video`}
-                </a>
-              )}
+            </section>
+
+            {rolls.length > 0 && (
+              <section className="panel">
+                <h2>Pick-and-Roll Defense</h2>
+                <dl className="stats small">
+                  {groups(rolls, covered).map(([kind, list]) => (
+                    <div key={kind}><dt>{list.length}</dt><dd>{COVERAGES[kind]}</dd></div>
+                  ))}
+                </dl>
+                <p className="note">
+                  By {names[1 - team]}.{guessed > 0 && " The app's guess until you set it below."}
+                </p>
+              </section>
+            )}
+          </div>
+
+          <section className="panel">
+            <h2>Plays</h2>
+            <div className="mix no-print" role="group" aria-label="Show one kind of play">
+              <button aria-pressed={only === null} onClick={() => setOnly(null)}>All <b>{plays.length}</b></button>
+              {mix.length > 1 && mix.map(([play, list]) => (
+                <button key={play} aria-pressed={only === play} onClick={() => setOnly(only === play ? null : play)}>
+                  {named(play)} <b>{list.length}</b>
+                </button>
+              ))}
+              <button aria-pressed={starred} onClick={() => setStarred(!starred)}>★ Starred</button>
             </div>
             {now && (
               <div className="no-print">
@@ -323,41 +281,46 @@ export function Report({ id }: { id: string }) {
                   }
                 />
                 <p aria-live="polite">
-                  <b>{named(now.play)}</b>, <span className={`team-${now.team}`}>{names[now.team]}</span> at {clock(now.start)}
-                  {watching!.list.length > 1 && ` · clip ${watching!.at + 1} of ${watching!.list.length}`}
+                  <b>{named(now.play)}</b> · <span className={`team-${now.team}`}>{names[now.team]}</span> · {clock(now.start)}
+                  {watching!.list.length > 1 && ` · ${watching!.at + 1} of ${watching!.list.length}`}
                   {now.note && ` · ${now.note}`}
                 </p>
               </div>
             )}
-            {shown.length === 0 && <p>No plays match.</p>}
+            {shown.length === 0 && <p className="note">No plays match.</p>}
             {shown.length > 0 && (
-              <div className="scroll">
-                <table className="tags">
-                  <thead>
-                    <tr><th>Clip</th><th>Play</th><th>Outcome</th><th>Defense</th><th>Note</th><th>Film</th></tr>
-                  </thead>
-                  <tbody>
-                    {shown.map((p) => (
-                      <Row key={p.id} play={p} tag={(tags) => tag(p, tags)} watch={() => watch([p])} />
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <>
+                <div className="scroll">
+                  <table className="tags">
+                    <thead>
+                      <tr><th>Clip</th><th>Play</th><th>Outcome</th><th>Defense</th><th>Note</th><th>Star</th></tr>
+                    </thead>
+                    <tbody>
+                      {shown.map((p) => (
+                        <Row key={p.id} play={p} tag={(tags) => tag(p, tags)} watch={() => watch([p])} />
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <a className="quiet no-print" href={reel(shown)} download>
+                  Download {shown.length === 1 ? "this clip" : `these ${shown.length} clips as one video`}
+                </a>
+              </>
             )}
           </section>
         </>
       )}
 
-      <section>
+      <section className="panel">
         <h2>Film Session</h2>
         {film.length === 0 ? (
-          <p className="note">Press the star on a play to add it here, with your note, for showing to players.</p>
+          <p className="note">Star a play to add it here.</p>
         ) : (
           <>
             <ol className="film">
               {film.map((p) => (
                 <li key={p.id}>
-                  <b>{named(p.play)}</b>, <span className={`team-${p.team}`}>{names[p.team]}</span> at {clock(p.start)}
+                  <b>{named(p.play)}</b> · <span className={`team-${p.team}`}>{names[p.team]}</span> · {clock(p.start)}
                   {p.outcome && ` · ${OUTCOMES[p.outcome]}`}
                   {p.note && ` · ${p.note}`}
                 </li>
@@ -365,13 +328,15 @@ export function Report({ id }: { id: string }) {
             </ol>
             <div className="actions no-print">
               <button className="primary" onClick={() => watch(film)}>
-                Play {film.length === 1 ? "the clip" : `all ${film.length} clips`}
+                {film.length === 1 ? "Play" : `Play all ${film.length}`}
               </button>
-              <a className="second" href={reel(film)} download>Download as one video</a>
+              <a className="quiet" href={reel(film)} download>Download as one video</a>
             </div>
           </>
         )}
       </section>
+
+      <p className="note">The app misses many plays and gets some wrong.</p>
     </main>
   );
 }
