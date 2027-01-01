@@ -106,7 +106,6 @@ function Playbook({ game }: { game: Game }) {
         />
         <div className="now" aria-live="polite">
           <h2>{PLAY_NAMES[chosen.play] ?? chosen.play}</h2>
-          <p><span className={`team-${chosen.team}`}>{names[chosen.team]}</span> at {clock(chosen.start)}</p>
           <Share key={chosen.id} play={chosen} game={game.id} />
         </div>
       </div>
