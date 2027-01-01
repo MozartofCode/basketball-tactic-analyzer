@@ -73,6 +73,20 @@ mostly tracked well, but the play model often gave real plays a low score. Accep
 found a few more plays, but soon added more wrong ones than right ones. The likely fix is training on labeled broadcast
 video as well as position data.
 
+**What was tried without labels.** The training data is NBA position data, damaged to look like
+broadcast tracking. Measured against 40 other broadcast games, that damage was wrong in places: too
+much shaking, almost no sudden jumps, and possessions that were too long. A model trained on 500
+games with more realistic damage did better on held-out position data damaged the same way (average
+F1 0.62 against 0.59), but not on the 20 real games above:
+
+| Model | Found | Wrongly reported | F1 |
+|---|---|---|---|
+| Current | 19 of 54 (35%) | 12 | 0.45 |
+| More realistic damage | 15 of 54 (28%) | 7 | 0.39 |
+
+With so few plays, a gap this small could be chance. There is no sign of an improvement, so the app
+keeps the current model and the change was dropped.
+
 ### Play model on NBA position data
 
 F1 score on 25 games (4,403 possessions) that no method saw during training:
@@ -134,10 +148,15 @@ uv run python scripts/prepare_tracking.py             # NBA position data, sever
 uv run python -m tactics.plays.train --games 250 --epochs 8
 ```
 
-To adapt the play model to real broadcasts, run `scripts/prepare_broadcast.py`, label the games under
-`"train"` in `docs/ai_labels.json`, then run `python -m tactics.plays.finetune`. It keeps a new model
-only if it does better on games it did not train on. **This step has not been run yet:** the code is
-tested, but those games have no labels, so the results above are from the model before this step.
+To adapt the play model to real broadcasts:
+
+1. Run `scripts/prepare_broadcast.py`, then `scripts/add_training_videos.py`.
+2. Open `http://localhost:8000/#/training` in the app and label at least 10 games.
+3. Run `python -m tactics.plays.finetune`. It keeps a new model only if it does better on games it
+   did not train on, and saves the labels it used in `docs/train_labels.json`.
+
+**The retraining has not been run yet:** the code is tested, but those games have no
+labels, so the results above are from the model before this step.
 
 ## For developers
 

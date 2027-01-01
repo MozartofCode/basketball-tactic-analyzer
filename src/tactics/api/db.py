@@ -16,7 +16,8 @@ CREATE TABLE IF NOT EXISTS games (
     team_a TEXT NOT NULL DEFAULT 'Team 1', team_b TEXT NOT NULL DEFAULT 'Team 2',
     created REAL NOT NULL,
     test INTEGER NOT NULL DEFAULT 0,  -- part of the accuracy test
-    labeled INTEGER NOT NULL DEFAULT 0  -- a person has marked every play; labels are now fixed
+    labeled INTEGER NOT NULL DEFAULT 0,  -- a person has marked every play
+    train INTEGER NOT NULL DEFAULT 0  -- labeled to retrain the play model, never to test it
 );
 CREATE TABLE IF NOT EXISTS plays (
     id INTEGER PRIMARY KEY, game TEXT NOT NULL REFERENCES games(id) ON DELETE CASCADE,
@@ -39,7 +40,7 @@ class Store:
             db.execute("PRAGMA journal_mode = WAL")  # the server reads while the worker writes
             db.executescript(SCHEMA)
             known = {row["name"] for row in db.execute("PRAGMA table_info(games)")}
-            for column in ("test", "labeled"):  # databases made before the accuracy test
+            for column in ("test", "labeled", "train"):  # databases from before labeling
                 if column not in known:
                     db.execute(f"ALTER TABLE games ADD COLUMN {column} INTEGER NOT NULL DEFAULT 0")
 
@@ -62,23 +63,43 @@ class Store:
         return self.home / game
 
     def add(
-        self, game: str, name: str, source: str, seconds: float, test: bool = False
-    ) -> None:
+        self, game: str, name: str, source: str, seconds: float, test: bool = False,
+        train: bool = False,
+    ) -> None:  # fmt: skip
+        """Training games arrive already tracked, so the worker has nothing to do."""
         with self._open() as db:
             db.execute(
-                "INSERT INTO games (id, name, source, seconds, created, test)"
-                " VALUES (?, ?, ?, ?, ?, ?)",
-                (game, name, source, seconds, time.time(), test),
+                "INSERT INTO games (id, name, source, seconds, created, test, train, status)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (game, name, source, seconds, time.time(), test, train,
+                 "done" if train else "queued"),
             )
 
     def games(self, test: bool = False) -> list[dict]:
         with self._open() as db:
             rows = db.execute(
                 "SELECT g.*, (SELECT COUNT(*) FROM plays WHERE game = g.id) AS play_count"
-                " FROM games g WHERE test = ? ORDER BY created DESC",
+                " FROM games g WHERE test = ? AND NOT train ORDER BY created DESC",
                 (test,),
             )
             return [dict(r) for r in rows]
+
+    def training_games(self) -> list[dict]:
+        with self._open() as db:
+            rows = db.execute(
+                "SELECT g.*, (SELECT COUNT(*) FROM labels WHERE game = g.id) AS label_count"
+                " FROM games g WHERE train ORDER BY name"
+            )
+            return [dict(r) for r in rows]
+
+    def training_labels(self) -> dict[str, list[dict]]:
+        """The plays in every training game a person has finished. The team is not asked for."""
+        kept = ("play", "start", "end", "unsure")
+        return {
+            g["id"]: [{k: r[k] for k in kept} | {"unsure": bool(r["unsure"])}
+                      for r in self.game(g["id"])["labels"]]
+            for g in self.training_games() if g["labeled"]
+        }  # fmt: skip
 
     def game(self, game: str) -> dict | None:
         with self._open() as db:
@@ -91,11 +112,12 @@ class Store:
             return {**dict(row), "plays": found, "labels": [dict(r) for r in labels]}
 
     def add_label(self, game: str, play: str, team: int, start: float, end: float, unsure: bool):
-        """None when the labels are already fixed or the video is not in the accuracy test."""
+        """None when a test video is already finished or the video is not meant for labeling."""
         with self._open() as db:
             done = db.execute(
                 "INSERT INTO labels (game, play, team, start, end, unsure)"
-                " SELECT id, ?, ?, ?, ?, ? FROM games WHERE id = ? AND test AND NOT labeled",
+                " SELECT id, ?, ?, ?, ?, ? FROM games"
+                " WHERE id = ? AND (train OR (test AND NOT labeled))",
                 (play, team, start, end, unsure, game),
             )
             return done.lastrowid if done.rowcount == 1 else None
@@ -104,7 +126,7 @@ class Store:
         with self._open() as db:
             done = db.execute(
                 "DELETE FROM labels WHERE id = ?"
-                " AND game IN (SELECT id FROM games WHERE NOT labeled)",
+                " AND game IN (SELECT id FROM games WHERE train OR NOT labeled)",
                 (label,),
             )
             return done.rowcount == 1

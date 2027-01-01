@@ -2,7 +2,8 @@
 
 Starts from the model trained on NBA position data and continues on a mix of that data and labeled
 broadcast games. Every setting is judged on games the model did not train on (five folds), and the
-test games in docs/ai_labels.json are never touched here. The new model is saved only if it beats the
+test games in docs/ai_labels.json are never touched here. Labels made on the app's training page
+are copied to docs/train_labels.json first, so the result can be repeated without the app. The new model is saved only if it beats the
 old one on those unseen games.
 """
 
@@ -15,8 +16,9 @@ from pathlib import Path
 import numpy as np
 import torch
 
+from tactics.api.db import Store
 from tactics.perception.detect import device as best_device
-from tactics.plays.accuracy import rows
+from tactics.plays.accuracy import MIN_GAMES, rows
 from tactics.plays.dataset import active, features, mirrored, split_of, windows
 from tactics.plays.evaluate import match, scores
 from tactics.plays.events import STEP, decode
@@ -26,7 +28,7 @@ from tactics.plays.rules import PLAYS, Event
 from tactics.plays.train import GAMES, load_training
 from tactics.tracking.schema import CourtTracks
 
-BROADCAST, LABELS = Path("data/broadcast"), Path("docs/ai_labels.json")
+BROADCAST, LABELS = Path("data/broadcast"), Path("docs/train_labels.json")
 FOLDS, VIDEO, REPLAY = 5, 128, 384  # folds, then windows of each kind in a batch
 SETTINGS = [(200, 1e-4), (400, 3e-4), (1000, 3e-4), (1000, 1e-3)]  # steps, learning rate
 GRID = np.arange(0.1, 0.96, 0.05)
@@ -151,6 +153,12 @@ def describe(name: str, counts: np.ndarray) -> float:
     return f1
 
 
+def load_labels(store: Store) -> dict[str, list[dict]]:
+    if labels := store.training_labels():
+        LABELS.write_text(json.dumps(labels, indent=1) + "\n")
+    return json.loads(LABELS.read_text()) if LABELS.exists() else {}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", type=Path, default=Path("models/plays_positions.pt"))
@@ -158,10 +166,10 @@ def main():
     parser.add_argument("--replay-games", type=int, default=60)
     args = parser.parse_args()
     device = best_device()
-    labels = json.loads(LABELS.read_text()).get("train", {})
-    if len(labels) < 2 * FOLDS:
-        raise SystemExit(f'{LABELS} needs at least {2 * FOLDS} labeled games under "train", '
-                         f"it has {len(labels)}")  # fmt: skip
+    labels = load_labels(Store(Path("data/games")))
+    if len(labels) < MIN_GAMES:
+        raise SystemExit(f"Finish at least {MIN_GAMES} games on the training page first. "
+                         f"{len(labels)} are finished.")  # fmt: skip
     if not args.base.exists():
         shutil.copy("models/plays.pt", args.base)
     games = [Game(name, plays) for name, plays in sorted(labels.items())]

@@ -1,18 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  addLabel, clock, deleteLabel, finishLabels, getGame, PLAY_NAMES,
+  addLabel, clock, deleteLabel, finishLabels, getGame, getTraining, PLAY_NAMES,
   type Game, type Verdict,
 } from "./api";
 
 /** Single moments are marked once; the model's events run from 1 s before to 2 s after them. */
 const PLAYS = [
-  { play: "pick_and_roll", moment: true, when: "Mark when the screener blocks the ball handler's defender." },
-  { play: "handoff", moment: true, when: "Mark when the ball goes from hand to hand." },
-  { play: "isolation", moment: false, when: "Mark the start and the end of one player attacking a defender alone." },
-  { play: "post_up", moment: false, when: "Mark the start and the end of a player with the ball backing in near the basket." },
-  { play: "off_ball_screen", moment: true, when: "Mark when a teammate without the ball runs past the screen." },
+  { play: "pick_and_roll", key: "p", moment: true, when: "Mark when the screener blocks the ball handler's defender." },
+  { play: "handoff", key: "h", moment: true, when: "Mark when the ball goes from hand to hand." },
+  { play: "isolation", key: "i", moment: false, when: "Mark the start and the end of one player attacking a defender alone." },
+  { play: "post_up", key: "o", moment: false, when: "Mark the start and the end of a player with the ball backing in near the basket." },
+  { play: "off_ball_screen", key: "s", moment: true, when: "Mark when a teammate without the ball runs past the screen." },
 ];
 const SPEEDS = [0.25, 0.5, 1];
+/** Kept from one video to the next. */
+let lastSpeed = 1;
 const precise = (t: number) => `${clock(t)}.${Math.floor((t % 1) * 10)}`;
 
 export function LabelPage({ id }: { id: string }) {
@@ -22,6 +24,7 @@ export function LabelPage({ id }: { id: string }) {
     getGame(id).then(setGame, (e: Error) => setError(e.message));
   }, [id]);
   if (!game) return <main className="narrow">{error && <p className="error" role="alert">{error}</p>}</main>;
+  if (game.train) return <Labeling game={game} onChange={setGame} />;
   if (!game.test || game.status !== "done") {
     return (
       <main className="narrow">
@@ -38,13 +41,14 @@ function Labeling({ game, onChange }: { game: Game; onChange: (game: Game) => vo
   const video = useRef<HTMLVideoElement>(null);
   const [team, setTeam] = useState<0 | 1>(0);
   const [unsure, setUnsure] = useState(false);
-  const [speed, setSpeed] = useState(1);
+  const [speed, setSpeed] = useState(lastSpeed);
   const [open, setOpen] = useState<{ play: string; start: number } | null>(null);
   const [now, setNow] = useState(0);
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const labels = game.labels!;
   const names = [game.team_a, game.team_b];
+  const training = game.train === 1;
 
   const attempt = useCallback(async (work: () => Promise<void>) => {
     try {
@@ -88,6 +92,15 @@ function Labeling({ game, onChange }: { game: Game; onChange: (game: Game) => vo
     });
 
   function finish() {
+    if (training) {
+      attempt(async () => {
+        await finishLabels(game.id);
+        const { games } = await getTraining();
+        const next = games.find((g) => !g.labeled);
+        location.hash = next ? `#/label/${next.id}` : "#/training";
+      });
+      return;
+    }
     const count = labels.length === 1 ? "1 play" : `${labels.length} plays`;
     if (!confirm(`Finish with ${count} marked? You'll see what the app found, and the labels can't be changed after that.`)) return;
     attempt(async () => onChange(await finishLabels(game.id)));
@@ -107,17 +120,17 @@ function Labeling({ game, onChange }: { game: Game; onChange: (game: Game) => vo
       ArrowRight: () => jump(1),
       ",": () => (v.pause(), jump(-1 / 30)),
       ".": () => (v.pause(), jump(1 / 30)),
-      t: () => setTeam(team === 0 ? 1 : 0),
       u: () => setUnsure(!unsure),
       Escape: () => {
         if (open) setStatus(`${PLAY_NAMES[open.play]} cancelled.`);
         setOpen(null);
       },
     };
+    if (!training) actions.t = () => setTeam(team === 0 ? 1 : 0);
     if (!onButton) actions[" "] = () => void (v.paused ? v.play() : v.pause());
     const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-    const number = Number(key);
-    if (number >= 1 && number <= PLAYS.length && !e.repeat) actions[key] = () => mark(number - 1);
+    const index = PLAYS.findIndex((p, i) => key === p.key || key === String(i + 1));
+    if (index >= 0 && !e.repeat) actions[key] = () => mark(index);
     if (!actions[key]) return;
     e.preventDefault();
     e.stopPropagation(); // the video element would act on Space and the arrows as well
@@ -144,6 +157,7 @@ function Labeling({ game, onChange }: { game: Game; onChange: (game: Game) => vo
           muted
           playsInline
           preload="auto"
+          onLoadedMetadata={(e) => (e.currentTarget.playbackRate = speed)}
           onTimeUpdate={(e) => setNow(e.currentTarget.currentTime)}
           onError={() => setError("This video can't be played here. Delete it, export it as MP4 and add it again.")}
         />
@@ -152,7 +166,7 @@ function Labeling({ game, onChange }: { game: Game; onChange: (game: Game) => vo
             {labels.map((x) => (
               <button
                 key={x.id}
-                className={`tick bg-${x.team}`}
+                className={`tick ${training ? "bg-ink" : `bg-${x.team}`}`}
                 style={place(x, game.seconds)}
                 aria-label={`Go to ${PLAY_NAMES[x.play]} at ${clock(x.start)}`}
                 title={PLAY_NAMES[x.play]}
@@ -173,6 +187,7 @@ function Labeling({ game, onChange }: { game: Game; onChange: (game: Game) => vo
               onClick={(e) => {
                 release(e);
                 setSpeed(s);
+                lastSpeed = s;
                 video.current!.playbackRate = s;
               }}
             >
@@ -182,11 +197,11 @@ function Labeling({ game, onChange }: { game: Game; onChange: (game: Game) => vo
         </div>
         <p className="keys">
           <kbd>Space</kbd> play or pause <kbd>←</kbd> <kbd>→</kbd> one second <kbd>,</kbd> <kbd>.</kbd> one
-          frame <kbd>T</kbd> switch team <kbd>U</kbd> not sure
+          frame {!training && <><kbd>T</kbd> switch team </>}<kbd>U</kbd> not sure
         </p>
       </div>
       <div className="marking">
-        <section>
+        {!training && <section>
           <h2>Which team has the ball?</h2>
           <div className="sides">
             {([0, 1] as const).map((side) => (
@@ -196,14 +211,14 @@ function Labeling({ game, onChange }: { game: Game; onChange: (game: Game) => vo
               </button>
             ))}
           </div>
-        </section>
+        </section>}
         <section>
           <h2>What did they run?</h2>
           <ul className="marks">
             {PLAYS.map((p, i) => (
               <li key={p.play}>
                 <button aria-pressed={open?.play === p.play} onClick={(e) => (release(e), mark(i))}>
-                  <kbd>{i + 1}</kbd>
+                  <kbd>{p.key.toUpperCase()}</kbd>
                   <strong>{open?.play === p.play ? `End ${PLAY_NAMES[p.play].toLowerCase()}` : PLAY_NAMES[p.play]}</strong>
                   <span>{p.when}</span>
                 </button>
@@ -212,7 +227,7 @@ function Labeling({ game, onChange }: { game: Game; onChange: (game: Game) => vo
           </ul>
           <label className="check">
             <input type="checkbox" checked={unsure} onChange={(e) => (setUnsure(e.target.checked), e.target.blur())} />
-            I'm not sure about the next one (it won't count for or against the app)
+            I'm not sure about the next one {training ? "(the model will skip it)" : "(it won't count for or against the app)"}
           </label>
         </section>
         <section>
@@ -222,7 +237,7 @@ function Labeling({ game, onChange }: { game: Game; onChange: (game: Game) => vo
               <li key={x.id}>
                 <button className="row link" onClick={(e) => (release(e), seek(x.start))}>
                   <strong>{PLAY_NAMES[x.play]}{x.unsure ? " (not sure)" : ""}</strong>
-                  <span><b className={`team-${x.team}`}>{names[x.team]}</b> at {clock(x.start)}</span>
+                  <span>{!training && <b className={`team-${x.team}`}>{names[x.team]}</b>} at {clock(x.start)}</span>
                 </button>
                 <button className="quiet" onClick={(e) => (release(e), remove(x.id))} aria-label={`Remove ${PLAY_NAMES[x.play]} at ${clock(x.start)}`}>
                   Remove
@@ -230,7 +245,8 @@ function Labeling({ game, onChange }: { game: Game; onChange: (game: Game) => vo
               </li>
             ))}
           </ul>
-          <button className="primary" disabled={open !== null} onClick={finish}>Finish and compare</button>
+          <button className="primary" disabled={open !== null} onClick={finish}>{training ? (labels.length ? "Done, next video" : "No plays here, next video") : "Finish and compare"}</button>
+          {training && <p><a href="#/training">Back to the list</a></p>}
           {open && <p>Mark the end of the {PLAY_NAMES[open.play].toLowerCase()} first, or press Esc to cancel it.</p>}
         </section>
       </div>

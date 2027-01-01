@@ -41,10 +41,12 @@ nav a:hover { text-decoration: underline; }
 .team-1 { color: var(--team-1); }
 .bg-0 { background: var(--team-0); }
 .bg-1 { background: var(--team-1); }
+.bg-ink { background: var(--ink); }
 
 .home, .narrow { max-width: 60rem; margin: 0 auto; padding: clamp(1.5rem, 5vw, 4rem) clamp(1rem, 3vw, 2rem) 4rem; }
 .home h1 { font-size: clamp(3rem, 9vw, 6rem); font-weight: 850; line-height: 0.9; }
 .lead { max-width: 38rem; margin: 1.25rem 0 2rem; font-size: 1.1875rem; }
+.count { margin-bottom: 1rem; }
 .home h2 { margin: 3rem 0 0.75rem; font-size: 2rem; }
 .narrow { max-width: 42rem; display: grid; gap: 1.5rem; justify-items: start; }
 .narrow h1 { font-size: 3rem; overflow-wrap: anywhere; }

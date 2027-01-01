@@ -2,6 +2,7 @@
 
 import numpy as np
 
+from tactics.api.db import Store
 from tactics.plays import finetune
 from tactics.plays.accuracy import rows
 from tactics.plays.rules import PLAYS
@@ -50,3 +51,16 @@ def test_good_scores_count_as_found_and_thresholds_separate_them(tmp_path, monke
     counts = made.count([guess], thresholds)
     assert counts[PNR].tolist() == [1, 0, 0]
     assert made.count([guess], np.full(len(PLAYS), 0.9))[PNR].tolist() == [0, 0, 1]
+
+
+def test_labels_from_the_app_are_kept_in_a_file(tmp_path, monkeypatch):
+    monkeypatch.setattr(finetune, "LABELS", tmp_path / "labels.json")
+    store = Store(tmp_path)
+    assert finetune.load_labels(store) == {}
+    store.add("a", "A", "source.mp4", 9, train=True)
+    store.add_label("a", "handoff", 0, 1.0, 4.0, False)
+    store.update("a", labeled=1)
+    made = finetune.load_labels(store)
+    assert made == {"a": [{"play": "handoff", "start": 1.0, "end": 4.0, "unsure": False}]}
+    store.delete("a")
+    assert finetune.load_labels(store) == made  # repeatable without the app's database

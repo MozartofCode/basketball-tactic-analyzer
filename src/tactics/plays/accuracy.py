@@ -6,6 +6,7 @@ from tactics.plays.evaluate import on_ambiguous, pair, scores
 from tactics.plays.rules import PLAYS, Event
 
 RESAMPLES = 2000
+MIN_GAMES = 10  # labeled broadcast games needed before retraining makes sense
 
 
 def rows(labels: list[dict]) -> list[dict]:

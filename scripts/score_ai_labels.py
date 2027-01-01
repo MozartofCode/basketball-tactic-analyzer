@@ -1,10 +1,18 @@
-"""Score the app's plays in the test videos against the AI-made labels in docs/ai_labels.json."""
+"""Score the app's plays in the test videos against the AI-made labels in docs/ai_labels.json.
 
+With `--model models/other.pt` the plays are recomputed from the saved tracks with that model, and
+nothing in the app changes.
+"""
+
+import argparse
 import json
 from pathlib import Path
 
 from tactics.api.db import Store
 from tactics.plays.accuracy import review, rows, summary
+from tactics.plays.model import PlayModel
+from tactics.plays.playbook import playbook
+from tactics.tracking.schema import CourtTracks
 
 
 def show(title: str, reviews: list[list[dict]]) -> None:
@@ -17,10 +25,20 @@ def show(title: str, reviews: list[list[dict]]) -> None:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--model", type=Path)
+    args = parser.parse_args()
+    model = PlayModel(args.model) if args.model else None
+
+    def plays(game: str) -> list[dict]:
+        if model is None:
+            return store.game(game)["plays"]
+        return playbook(CourtTracks.load(store.folder(game) / "tracks.npz"), model)
+
     labels = json.loads(Path("docs/ai_labels.json").read_text())
     first = {name: rows(plays) for name, plays in labels["first"].items()}
     store = Store(Path("data/games"))
-    found = {g["name"]: store.game(g["id"])["plays"]
+    found = {g["name"]: plays(g["id"])
              for g in store.games(test=True) if g["status"] == "done"}  # fmt: skip
     if missing := first.keys() - found.keys():
         raise SystemExit(f"Not analyzed yet: {', '.join(sorted(missing))}")

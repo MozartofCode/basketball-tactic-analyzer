@@ -17,7 +17,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from tactics.api import worker
 from tactics.api.db import Store
 from tactics.perception.pipeline import VideoError, video_info
-from tactics.plays.accuracy import review, summary
+from tactics.plays.accuracy import MIN_GAMES, review, summary
 from tactics.plays.rules import PLAYS
 
 TYPES = {".mp4", ".mov", ".m4v", ".mkv", ".webm"}
@@ -63,7 +63,7 @@ def create_app(home: Path = Path("data/games"), start_worker: bool = True) -> Fa
             raise HTTPException(404, "This video no longer exists.")
         if found["test"] and not found["labeled"]:
             found["plays"] = []  # seeing the model's answer would influence the labels
-        elif found["labeled"]:
+        elif found["test"]:
             found["review"] = review(found["plays"], found["labels"])
         return found
 
@@ -152,10 +152,14 @@ def create_app(home: Path = Path("data/games"), start_worker: bool = True) -> Fa
     @app.post("/api/games/{game}/labeled")
     def finish_labels(game: str):
         found = find(game)
-        if not found["test"] or found["status"] != "done":
+        if not (found["test"] or found["train"]) or found["status"] != "done":
             raise HTTPException(409, "This video isn't ready to be scored.")
         store.update(game, labeled=1)
         return find(game)
+
+    @app.get("/api/training")
+    def training():
+        return {"games": store.training_games(), "needed": MIN_GAMES}
 
     @app.get("/api/accuracy")
     def accuracy():

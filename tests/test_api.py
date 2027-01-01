@@ -170,3 +170,27 @@ def test_older_databases_are_upgraded(tmp_path):
     db.execute("INSERT INTO games (id, name, created) VALUES ('old', 'Old game', 1)")
     db.commit()
     assert [g["name"] for g in Store(tmp_path).games()] == ["Old game"]
+
+
+def test_training_games_stay_apart_and_editable(client, video):  # noqa: F811
+    folder = client.store.folder("a-vs-b")
+    folder.mkdir()
+    (folder / "source.mp4").write_bytes(video.read_bytes())
+    client.store.add("a-vs-b", "A at B", "source.mp4", 5, train=True)
+    assert client.store.claim() is None  # already tracked, so nothing to analyze
+    assert client.get("/api/games").json() == []
+    assert client.get("/api/accuracy").json()["games"] == []
+
+    url = "/api/games/a-vs-b/labels"
+    label = {"play": "handoff", "team": 0, "start": 1, "end": 4}
+    client.post(url, json=label)
+    assert client.store.training_labels() == {}  # not finished yet
+    assert client.post("/api/games/a-vs-b/labeled").status_code == 200
+    first, _ = client.post(url, json={**label, "play": "post_up", "unsure": True}).json()
+    assert client.delete(f"/api/labels/{first['id']}").status_code == 204
+    assert client.store.training_labels() == {
+        "a-vs-b": [{"play": "post_up", "start": 1, "end": 4, "unsure": True}]
+    }
+    (listed,) = client.get("/api/training").json()["games"]
+    assert (listed["labeled"], listed["label_count"]) == (1, 1)
+    assert client.get("/api/accuracy").json()["result"] is None

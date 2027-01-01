@@ -61,6 +61,8 @@ export type Game = {
   review?: Verdict[];
   test: number;
   labeled: number;
+  train: number;
+  label_count?: number;
 };
 
 const OFFLINE = "The app's server isn't responding. Check that it is still running in the terminal.";
@@ -89,6 +91,7 @@ function problem(body: string, status: number): string {
 export const listGames = () => call<Game[]>("/games");
 export const getGame = (id: string) => call<Game>(`/games/${id}`);
 export const getAccuracy = () => call<{ games: Game[]; result: Result | null }>("/accuracy");
+export const getTraining = () => call<{ games: Game[]; needed: number }>("/training");
 export const finishLabels = (id: string) => call<Game>(`/games/${id}/labeled`, { method: "POST" });
 export const deleteLabel = (id: number) => call<void>(`/labels/${id}`, { method: "DELETE" });
 export const addLabel = (game: string, label: Omit<Label, "id" | "unsure"> & { unsure: boolean }) =>

@@ -6,6 +6,7 @@ import { Accuracy } from "./Accuracy";
 import { GamePage } from "./GamePage";
 import { Home } from "./Home";
 import { LabelPage } from "./LabelPage";
+import { Training } from "./Training";
 import "./style.css";
 
 const current = () => location.hash.replace(/^#\/?/, "");
@@ -34,6 +35,7 @@ function App() {
 function Page({ id }: { id: string }) {
   if (!id) return <Home />;
   if (id === "accuracy") return <Accuracy />;
+  if (id === "training") return <Training />;
   if (id.startsWith("label/")) return <LabelPage id={id.slice("label/".length)} />;
   return <GamePage id={id} />;
 }
