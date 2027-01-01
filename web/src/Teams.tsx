@@ -246,9 +246,6 @@ function TeamPage({ team, examples }: { team: Team; examples: Game[] | null }) {
           No examples yet. Run <code>uv run python scripts/add_example_videos.py</code> to add them.
         </p>
       )}
-      <p className="note">
-        Footage: BARD dataset, CC BY 4.0 (<a href="#/credits">credits</a>).
-      </p>
     </>
   );
 }
