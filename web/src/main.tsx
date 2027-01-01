@@ -26,11 +26,6 @@ function App() {
   }, []);
   return (
     <>
-      <nav className="top" aria-label="Main">
-        <a href="#/teams" aria-current={id.startsWith("teams") ? "page" : undefined}>Teams</a>
-        <a className="brand" href="#/" aria-label="Hoop Lens, home">Hoop Lens</a>
-        <a href="#/analyze" aria-current={id === "analyze" ? "page" : undefined}>Analyze</a>
-      </nav>
       <Page key={id.startsWith("teams") ? "teams" : id} id={id} />
       <Footer />
     </>
