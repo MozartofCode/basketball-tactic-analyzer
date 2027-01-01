@@ -29,9 +29,8 @@ of the plays it reported were right (19 of 31). The answers it was compared with
 
 The trained models are not in this repository, so [train them](#train-the-models) before the first
 start. Use videos you have the right to use, filmed from the main sideline camera, up to 15 minutes.
-A 10-minute video takes about 3 minutes on an Apple M5 Pro, half of what it took before the
-detectors ran in half precision and the clips were written side by side. Everything stays on
-your computer.
+A 10-minute video takes just under 2 minutes on an Apple M5 Pro when nothing else is using the
+graphics chip, and about 3 minutes when something is. Everything stays on your computer.
 
 ## How it works
 
