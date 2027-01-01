@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { clock, getCard, PLAY_NAMES, PLAY_NOTES, type Card, type Path } from "./api";
+import { clock, getCard, PLAY_NAMES, type Card, type Path } from "./api";
 import { heading, place } from "./Diagram";
 
 type Point = [number, number];
@@ -145,11 +145,6 @@ function draw(ctx: CanvasRenderingContext2D, card: Card, time: number) {
   ctx.letterSpacing = "3px";
   ctx.fillText("HOOP LENS", 84, 112);
   ctx.letterSpacing = "0px";
-  ctx.textAlign = "right";
-  ctx.fillStyle = FAINT;
-  ctx.font = `500 26px ${BODY}`;
-  ctx.fillText("Found in game video by AI", SIZE - 84, 110);
-
   ctx.textAlign = "left";
   ctx.fillStyle = INK;
   ctx.font = `850 136px ${TITLE}`;
@@ -240,9 +235,7 @@ export function CardPage({ id }: { id: string }) {
     try {
       await navigator.clipboard.writeText(location.href);
       setStatus(
-        LOCAL
-          ? "Link copied. It opens only on this computer until the site is online; the video and image work anywhere."
-          : "Link copied.",
+        LOCAL ? "Link copied. It only opens on this computer until the site is online." : "Link copied.",
       );
     } catch {
       setStatus("Copy the link from the address bar.");
@@ -252,7 +245,7 @@ export function CardPage({ id }: { id: string }) {
   async function video() {
     const kinds = ["video/mp4;codecs=avc1.42E01E", "video/mp4", "video/webm;codecs=vp9", "video/webm"];
     const kind = window.MediaRecorder && kinds.find((k) => MediaRecorder.isTypeSupported(k));
-    if (!kind) return setStatus("This browser can't make the video. Download the image instead.");
+    if (!kind) return setStatus("This browser can't make the video. Copy the link instead.");
     setRecording(true);
     setStatus("Making the video. Keep this tab open for a few seconds.");
     try {
@@ -272,19 +265,11 @@ export function CardPage({ id }: { id: string }) {
       save(new Blob(parts, { type: kind }), `${file}.${kind.includes("mp4") ? "mp4" : "webm"}`);
       setStatus("Video saved to your downloads.");
     } catch {
-      setStatus("The video couldn't be made. Download the image instead.");
+      setStatus("The video couldn't be made. Copy the link instead.");
     } finally {
       moving.current = false;
       setRecording(false);
     }
-  }
-
-  function image() {
-    const sheet = document.createElement("canvas");
-    sheet.width = sheet.height = SIZE;
-    draw(sheet.getContext("2d")!, card!, seconds(card!));
-    sheet.toBlob((blob) => blob && save(blob, `${file}.png`), "image/png");
-    setStatus("Image saved to your downloads.");
   }
 
   return (
@@ -296,25 +281,11 @@ export function CardPage({ id }: { id: string }) {
         role="img"
         aria-label={`Animated drawing of a ${name.toLowerCase()} by ${card.team_name}, seen from above`}
       />
-      <div className="cardside">
-        <p className="brand"><a href="/">Hoop Lens</a></p>
-        <h1>{name}</h1>
-        <p className="where">
-          <b className={`team-${card.team}`}>{card.team_name}</b> · {card.game_name} · {clock(card.start)}
-        </p>
-        <p>{PLAY_NOTES[card.play]}</p>
-        <p className="note">
-          Drawn from where the players really moved. Hoop Lens found this play in game video by
-          itself. It misses many plays and gets some wrong.
-        </p>
-        <div className="actions">
-          <button className="second" onClick={copy}>Copy link</button>
-          <button className="second" onClick={video} disabled={recording}>Download video</button>
-          <button className="second" onClick={image}>Download image</button>
-        </div>
-        <p className="status" role="status">{status}</p>
-        <a className="primary big" href="/#/analyze">Find the plays in your own video</a>
+      <div className="actions">
+        <button className="primary" onClick={copy}>Copy link</button>
+        <button className="second" onClick={video} disabled={recording}>Download video</button>
       </div>
+      <p className="status" role="status">{status}</p>
     </main>
   );
 }

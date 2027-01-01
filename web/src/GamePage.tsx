@@ -183,7 +183,7 @@ function Share({ play }: { play: Play }) {
   return (
     <p className="share">
       <button className="second" onClick={share} disabled={busy}>Share this play</button>
-      <span className="note">Makes an animated drawing you can post. It never shows your video.</span>
+      <span className="note">Opens a drawing of this play to send as a link or a video.</span>
       {error && <span className="error" role="alert"> {error}</span>}
     </p>
   );
