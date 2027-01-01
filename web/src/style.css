@@ -384,9 +384,6 @@ button.second:disabled { opacity: 0.4; cursor: default; }
 .bars i { height: 0.7rem; background: var(--board); border-radius: 999px; overflow: hidden; }
 .bars b { display: block; height: 100%; border-radius: 999px; }
 .bars strong { text-align: right; font-variant-numeric: tabular-nums; }
-.startmap { display: grid; gap: 1rem; }
-.startmap svg { max-width: 16rem; }
-.startmap circle.start { stroke: #fff; stroke-width: 0.3; }
 .coach .mix { margin: 0 0 1rem; }
 .coach .mix button { background: var(--board); }
 .tags th, .tags td { padding: 0.5rem 0.6rem; text-align: left; vertical-align: middle; }
@@ -394,9 +391,6 @@ button.second:disabled { opacity: 0.4; cursor: default; }
 .tags select, .tags input { padding: 0.35rem 0.5rem; background: var(--sheet); border: 2px solid var(--line); border-radius: 6px; }
 .tags input { width: 100%; min-width: 7rem; }
 .tags select:hover, .tags input:hover { border-color: var(--faint); }
-.star { padding: 0 0.3rem; border: 0; background: none; color: var(--line); font-size: 1.6rem; line-height: 1; }
-.star:hover { color: var(--faint); }
-.star[aria-pressed="true"] { color: #c98a00; }
 .coach video { max-width: 40rem; margin: 0 0 0.5rem; }
 .only-print { display: none; }
 @media print {

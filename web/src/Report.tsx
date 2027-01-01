@@ -43,7 +43,6 @@ export function Report({ id }: { id: string }) {
   const [game, setGame] = useState<Game | null>(null);
   const [error, setError] = useState("");
   const [only, setOnly] = useState<string | null>(null);
-  const [starred, setStarred] = useState(false);
   const [watching, setWatching] = useState<{ list: Play[]; at: number } | null>(null);
   const player = useRef<HTMLVideoElement>(null);
 
@@ -76,7 +75,7 @@ export function Report({ id }: { id: string }) {
   const names = [game.team_a, game.team_b];
   const plays = game.plays;
   const mix = groups(plays, (p) => p.play);
-  const shown = plays.filter((p) => (!only || p.play === only) && (!starred || p.starred));
+  const shown = plays.filter((p) => !only || p.play === only);
   // One dot a play: where its main player started, or the middle of the offense when the drawing
   // names no main player. Dots that would land on each other are moved apart.
   const starts: { play: Play; at: Point }[] = [];
@@ -178,7 +177,6 @@ export function Report({ id }: { id: string }) {
                   {named(play)} <b>{list.length}</b>
                 </button>
               ))}
-              <button aria-pressed={starred} onClick={() => setStarred(!starred)}>★ Starred</button>
             </div>
             {now && (
               <div className="no-print">
@@ -206,7 +204,7 @@ export function Report({ id }: { id: string }) {
               <div className="scroll">
                 <table className="tags">
                     <thead>
-                      <tr><th>Clip</th><th>Play</th><th>Team</th><th>Outcome</th><th>Note</th><th>Star</th></tr>
+                      <tr><th>Clip</th><th>Play</th><th>Team</th><th>Outcome</th><th>Note</th></tr>
                     </thead>
                     <tbody>
                       {shown.map((p) => (
@@ -254,16 +252,6 @@ function Row({ play, team, tag, watch }: { play: Play; team: string; tag: (tags:
           onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
         />
         <span className="only-print">{play.note}</span>
-      </td>
-      <td>
-        <button
-          className="star"
-          aria-pressed={!!play.starred}
-          aria-label={play.starred ? "Remove the star" : "Star this play"}
-          onClick={() => tag({ starred: !play.starred })}
-        >
-          ★
-        </button>
       </td>
     </tr>
   );
