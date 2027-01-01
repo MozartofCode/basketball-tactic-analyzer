@@ -22,7 +22,6 @@ export function Landing() {
     <main className="landing">
       <section className="hero">
         <div>
-          <p className="eyebrow"><i aria-hidden="true" /> Basketball play finder · free and open source</p>
           <h1 aria-label="Turn game film into a playbook">
             {"Turn game film into a playbook".split(" ").map((word, i, all) => (
               <span key={i} aria-hidden="true">
