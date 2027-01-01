@@ -4,15 +4,6 @@ import { Court, Diagram, place } from "./Diagram";
 
 type Point = [number, number];
 
-const OUTCOMES: Record<string, string> = {
-  made2: "Made 2",
-  made3: "Made 3",
-  missed: "Missed shot",
-  turnover: "Turnover",
-  foul: "Foul drawn",
-  nothing: "No shot",
-};
-const POINTS: Record<string, number> = { made2: 2, made3: 3 };
 const COLORS: Record<string, string> = {
   pick_and_roll: "#17233c",
   handoff: "#a01f8b",
@@ -21,17 +12,6 @@ const COLORS: Record<string, string> = {
   off_ball_screen: "#1a6fb0",
 };
 const named = (play: string) => PLAY_NAMES[play] ?? play;
-function tally(plays: Play[]) {
-  const tagged = plays.filter((p) => p.outcome);
-  const scored = tagged.filter((p) => p.outcome in POINTS).length;
-  const points = tagged.reduce((sum, p) => sum + (POINTS[p.outcome] ?? 0), 0);
-  return {
-    tagged: tagged.length,
-    scored: tagged.length ? `${scored} of ${tagged.length}` : "–",
-    each: tagged.length ? (points / tagged.length).toFixed(2) : "–",
-  };
-}
-
 function groups<T>(items: T[], key: (item: T) => string): [string, T[]][] {
   const found = new Map<string, T[]>();
   for (const item of items) found.set(key(item), [...(found.get(key(item)) ?? []), item]);
@@ -109,7 +89,6 @@ export function Report({ id }: { id: string }) {
 
   const now = watching?.list[watching.at];
 
-  const total = tally(plays);
 
   return (
     <main className="coach">
@@ -126,13 +105,6 @@ export function Report({ id }: { id: string }) {
       </header>
 
       <>
-          {total.tagged > 0 && (
-            <dl className="stats">
-              <div><dt>{total.scored}</dt><dd>scored</dd></div>
-              <div><dt>{total.each}</dt><dd>points per play</dd></div>
-            </dl>
-          )}
-
           <div className="panels">
             <section className="panel">
               <h2>Play Mix</h2>
@@ -204,11 +176,11 @@ export function Report({ id }: { id: string }) {
               <div className="scroll">
                 <table className="tags">
                     <thead>
-                      <tr><th>Clip</th><th>Play</th><th>Team</th><th>Outcome</th><th>Note</th></tr>
+                      <tr><th>Clip</th><th>Play</th><th>Note</th></tr>
                     </thead>
                     <tbody>
                       {shown.map((p) => (
-                        <Row key={p.id} play={p} team={names[p.team]} tag={(tags) => tag(p, tags)} watch={() => watch([p])} />
+                        <Row key={p.id} play={p} tag={(tags) => tag(p, tags)} watch={() => watch([p])} />
                       ))}
                     </tbody>
                 </table>
@@ -220,7 +192,7 @@ export function Report({ id }: { id: string }) {
   );
 }
 
-function Row({ play, team, tag, watch }: { play: Play; team: string; tag: (tags: Tags) => void; watch: () => void }) {
+function Row({ play, tag, watch }: { play: Play; tag: (tags: Tags) => void; watch: () => void }) {
   const [note, setNote] = useState(play.note);
   return (
     <tr>
@@ -232,14 +204,6 @@ function Row({ play, team, tag, watch }: { play: Play; team: string; tag: (tags:
         <span className="only-print">{clock(play.start)}</span>
       </td>
       <th>{named(play.play)}</th>
-      <td className={`team-${play.team}`}>{team}</td>
-      <td>
-        <select className="no-print" aria-label="Outcome" value={play.outcome} onChange={(e) => tag({ outcome: e.target.value })}>
-          <option value="">Not set</option>
-          {Object.entries(OUTCOMES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-        </select>
-        <span className="only-print">{OUTCOMES[play.outcome] ?? ""}</span>
-      </td>
       <td>
         <input
           className="no-print"
