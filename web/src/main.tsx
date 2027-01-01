@@ -9,6 +9,7 @@ import { Landing } from "./Landing";
 import { Report } from "./Report";
 import { Credits, Footer, Privacy, Terms } from "./Legal";
 import { LabelPage } from "./LabelPage";
+import { Nav } from "./Nav";
 import { Teams } from "./Teams";
 import { Training } from "./Training";
 import { Analyze } from "./Videos";
@@ -31,6 +32,7 @@ function App() {
   }, []);
   return (
     <>
+      <Nav id={card ? null : id} />
       {card ? <CardPage id={card} /> : <Page key={id.startsWith("teams") ? "teams" : id} id={id} />}
       <Footer />
     </>
