@@ -6,23 +6,6 @@ export function Analyze() {
     <main className="home analyze">
       <h1>Analyze a Video</h1>
       <Upload onDone={(game) => (location.hash = `#/${game.id}`)} />
-      <ul className="promises">
-        <li>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
-          <strong>Gone in 24 hours</strong>
-          <span>Your video and its clips are deleted automatically.</span>
-        </li>
-        <li>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.800-1.200-8-4.500-8-9V6z" /><path d="M8.500 12l2.500 2.500 4.500-5" /></svg>
-          <strong>Nothing collected</strong>
-          <span>No account, no email, no tracking.</span>
-        </li>
-        <li>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v12H4zM4 7l3-3h10l3 3M10 11l5 2.500-5 2.500z" /></svg>
-          <strong>Your footage only</strong>
-          <span>Add videos you have the right to use.</span>
-        </li>
-      </ul>
     </main>
   );
 }
