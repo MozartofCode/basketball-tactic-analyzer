@@ -93,7 +93,6 @@ export function Report({ id }: { id: string }) {
   return (
     <main className="coach">
       <header>
-        <p className="no-print"><a href={`#/${game.id}`}>← Back to the clips</a></p>
         <div className="top">
           <div>
             <h1>Coach Report</h1>
