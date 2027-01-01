@@ -51,7 +51,7 @@ function Picker() {
     <section className="select" style={paint(team)} aria-roledescription="carousel" aria-label="Teams">
       <span className="mark" key={team.code} aria-hidden="true">{team.code.toUpperCase()}</span>
       <header className="picker-head">
-        <h1>Pick a team</h1>
+        <h1>Pick a Team</h1>
         <form
           className="filters"
           onSubmit={(e) => {

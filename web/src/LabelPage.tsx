@@ -202,7 +202,7 @@ function Labeling({ game, onChange }: { game: Game; onChange: (game: Game) => vo
       </div>
       <div className="marking">
         {!training && <section>
-          <h2>Which team has the ball?</h2>
+          <h2>Which Team Has the Ball?</h2>
           <div className="sides">
             {([0, 1] as const).map((side) => (
               <button key={side} aria-pressed={team === side} onClick={(e) => (release(e), setTeam(side))}>
@@ -213,7 +213,7 @@ function Labeling({ game, onChange }: { game: Game; onChange: (game: Game) => vo
           </div>
         </section>}
         <section>
-          <h2>What did they run?</h2>
+          <h2>What Did They Run?</h2>
           <ul className="marks">
             {PLAYS.map((p, i) => (
               <li key={p.play}>

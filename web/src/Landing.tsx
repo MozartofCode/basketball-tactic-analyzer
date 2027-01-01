@@ -22,12 +22,12 @@ export function Landing() {
     <main className="landing">
       <section className="hero">
         <div>
-          <h1 aria-label="Turn game film into a playbook">
-            {"Turn game film into a".split(" ").map((word, i) => (
+          <h1 aria-label="Turn Game Film Into a Playbook">
+            {"Turn Game Film Into a".split(" ").map((word, i) => (
               <span key={i} aria-hidden="true"><span style={order(i)}>{word}</span> </span>
             ))}
             <span className="marked" aria-hidden="true">
-              <span style={order(5)}>playbook</span>
+              <span style={order(5)}>Playbook</span>
               <svg viewBox="0 0 300 24" preserveAspectRatio="none">
                 <path d="M4 15C52 5 98 20 148 11S246 5 296 13" pathLength={1} />
               </svg>
@@ -69,18 +69,18 @@ export function Landing() {
       </dl>
 
       <Reveal>
-        <h2>How it works</h2>
+        <h2>How It Works</h2>
         <ol className="steps">
           <li style={order(0)}>
-            <h3>Add a video</h3>
+            <h3>Add a Video</h3>
             <p>Footage from the main sideline camera, up to 15 minutes. Replays and close-ups are skipped.</p>
           </li>
           <li style={order(1)}>
-            <h3>The app follows the players</h3>
+            <h3>The App Follows the Players</h3>
             <p>It maps all ten players onto a top-down court and works out who has the ball.</p>
           </li>
           <li style={order(2)}>
-            <h3>Watch each play</h3>
+            <h3>Watch Each Play</h3>
             <p>Plays are grouped by team and kind. Click one to watch it with the players highlighted.</p>
           </li>
         </ol>

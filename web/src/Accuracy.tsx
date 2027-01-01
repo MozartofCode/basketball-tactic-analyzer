@@ -40,7 +40,7 @@ export function Accuracy() {
   const failed = games.filter((g) => g.status === "failed").length;
   return (
     <main className="home">
-      <h1>How often is it right?</h1>
+      <h1>How Often Is It Right?</h1>
       {result ? (
         <Report result={result} />
       ) : (
@@ -56,7 +56,7 @@ export function Accuracy() {
       )}
       {error && <p className="error" role="alert">{error}</p>}
       <section>
-        <h2>Test videos</h2>
+        <h2>Test Videos</h2>
         {games.length === 0 && <p>Add a video below to start the test.</p>}
         <ul className="games">
           {games.map((game) => (

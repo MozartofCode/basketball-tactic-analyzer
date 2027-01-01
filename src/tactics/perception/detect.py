@@ -86,7 +86,7 @@ class CourtDetector:
 
         found = []
         for result in self.model.predict(
-            frames_bgr, device=device(), half=device() != "cpu", verbose=False
+            frames_bgr, device=device(), quantize=None if device() == "cpu" else 16, verbose=False
         ):
             keypoints = result.keypoints
             if keypoints is None or keypoints.conf is None or len(keypoints) == 0:

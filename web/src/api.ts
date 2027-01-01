@@ -144,9 +144,9 @@ export const PLAY_NOTES: Record<string, string> = {
 };
 
 export const PLAY_NAMES: Record<string, string> = {
-  pick_and_roll: "Pick and roll",
+  pick_and_roll: "Pick and Roll",
   handoff: "Handoff",
   isolation: "Isolation",
-  post_up: "Post-up",
-  off_ball_screen: "Off-ball screen",
+  post_up: "Post-Up",
+  off_ball_screen: "Off-Ball Screen",
 };

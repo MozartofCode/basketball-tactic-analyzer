@@ -14,7 +14,7 @@ export function Training() {
   const next = games.find((g) => !g.labeled);
   return (
     <main className="home">
-      <h1>Teach it real games</h1>
+      <h1>Teach It Real Games</h1>
       <p className="lead">
         Play each video and press a key when you see a play. Skip replays, free throws and fast
         breaks. Many clips have no play at all, and that is useful too. Everything saves as you go.
@@ -31,7 +31,7 @@ export function Training() {
       {next && <a className="primary" href={`#/label/${next.id}`}>{done ? "Label the next video" : "Start labeling"}</a>}
       {games.length > 0 && (
         <section>
-          <h2>Training videos</h2>
+          <h2>Training Videos</h2>
           <ul className="games">
             {games.map((g) => (
               <li key={g.id}>

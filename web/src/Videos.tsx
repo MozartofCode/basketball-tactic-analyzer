@@ -4,7 +4,7 @@ import { uploadVideo, type Game } from "./api";
 export function Analyze() {
   return (
     <main className="home analyze">
-      <h1>Analyze a video</h1>
+      <h1>Analyze a Video</h1>
       <Upload onDone={(game) => (location.hash = `#/${game.id}`)} />
       <ul className="promises">
         <li>
