@@ -155,8 +155,6 @@ tbody th { font-weight: 650; }
 .sides button:hover, .marks button:hover, .speeds button:hover { border-color: var(--line); }
 .sides button[aria-pressed="true"], .marks button[aria-pressed="true"], .speeds button[aria-pressed="true"] { border-color: var(--ink); }
 .sides button { display: flex; align-items: center; gap: 0.6rem; padding: 0.4rem; font: 800 1.5rem/1 var(--title); }
-.sides li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.6rem; min-width: 0; padding: 0.4rem 0.5rem; background: var(--sheet); border-radius: 6px; font: 800 1.5rem/1 var(--title); }
-.sides li > span { overflow-wrap: anywhere; }
 .clip i { display: inline-block; width: 0.6rem; height: 0.6rem; margin-right: 0.35rem; border-radius: 50%; }
 .jersey { flex: none; width: 2.25rem; height: 2.25rem; }
 .marks { display: grid; gap: 0.4rem; }

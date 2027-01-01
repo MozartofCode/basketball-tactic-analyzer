@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { clock, deleteGame, getGame, PLAY_NAMES, sharePlay, type Game, type Play } from "./api";
 import { Diagram } from "./Diagram";
-import { Jersey } from "./Jersey";
 import { Progress } from "./Videos";
 
 export function GamePage({ id }: { id: string }) {
@@ -112,14 +111,6 @@ function Playbook({ game }: { game: Game }) {
         </div>
       </div>
       <div className="teams">
-        <ul className="sides" aria-label="Teams">
-          {([0, 1] as const).map((side) => (
-            <li key={side}>
-              <Jersey game={game.id} side={side} />
-              <span className={`team-${side}`}>{names[side]}</span>
-            </li>
-          ))}
-        </ul>
         {ordered.map(([play, clips]) => (
           <section key={play} className="group">
             <h3>
