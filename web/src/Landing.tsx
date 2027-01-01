@@ -1,6 +1,5 @@
-import { useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { PLAY_NAMES, PLAY_NOTES, type Game, type Play } from "./api";
-import { Court3D } from "./Court3D";
 import { Count, order, Reveal } from "./motion";
 import { TEAMS, useExamples } from "./nba";
 
@@ -91,39 +90,46 @@ function moved(play: Play): number {
     }, 0);
 }
 
-/** The five plays the app recognizes, each shown by a real example running on a court you can lean. */
+/** The five plays the app recognizes, each shown by a real clip that plays by itself, one after another. */
 function Reel({ reel }: { reel: Shown[] }) {
   const [at, setAt] = useState(0);
-  const [held, setHeld] = useState(false);
-  const shown = reel.length > 0 ? reel[at % reel.length] : undefined;
+  const bar = useRef<HTMLElement>(null);
+  const still = useMemo(() => matchMedia("(prefers-reduced-motion: reduce)").matches, []);
+  if (reel.length === 0) return <div className="reel"><div className="screen" /></div>;
+  const now = at % reel.length;
+  const shown = reel[now];
   return (
-    <div
-      className={`reel${held ? " held" : ""}`}
-      onPointerEnter={() => setHeld(true)}
-      onPointerLeave={() => setHeld(false)}
-      onFocus={() => setHeld(true)}
-      onBlur={() => setHeld(false)}
-    >
-      <Court3D paths={shown ? shown.play.diagram : []} onCycle={() => held || setAt((i) => i + 1)} />
-      {shown && (
-        <>
-          <div className="tabs" role="group" aria-label="Kinds of play the app recognizes">
-            {reel.map((s, i) => (
-              <button key={s.play.id} aria-pressed={i === at % reel.length} onClick={() => setAt(i)}>
-                {PLAY_NAMES[s.play.play]}
-                {i === at % reel.length && <i key={at} />}
-              </button>
-            ))}
-          </div>
-          <div className="about" aria-live="polite" key={shown.play.id}>
-            <h2>{PLAY_NAMES[shown.play.play]}</h2>
-            <p>{PLAY_NOTES[shown.play.play]}</p>
-            <a href={`#/${shown.game.id}`}>
-              Watch this one in {shown.game.name.replace(/, set \d+$/, "")}
-            </a>
-          </div>
-        </>
-      )}
+    <div className="reel">
+      <div className="screen">
+        <video
+          key={shown.play.id}
+          src={`/api/plays/${shown.play.id}/clip`}
+          autoPlay={!still}
+          controls={still}
+          muted
+          playsInline
+          preload="auto"
+          aria-label={`Example clip of ${PLAY_NAMES[shown.play.play].toLowerCase()}`}
+          onTimeUpdate={(e) => {
+            const v = e.currentTarget;
+            bar.current?.style.setProperty("--p", String(v.duration ? v.currentTime / v.duration : 0));
+          }}
+          onEnded={() => still || setAt(now + 1)}
+          onError={() => setAt(now + 1)}
+        />
+      </div>
+      <div className="tabs" role="group" aria-label="Kinds of play the app recognizes">
+        {reel.map((s, i) => (
+          <button key={s.play.id} aria-pressed={i === now} onClick={() => setAt(i)}>
+            {PLAY_NAMES[s.play.play]}
+            {i === now && <i key={at} ref={bar} />}
+          </button>
+        ))}
+      </div>
+      <div className="about" aria-live="polite" key={shown.play.id}>
+        <h2>{PLAY_NAMES[shown.play.play]}</h2>
+        <p>{PLAY_NOTES[shown.play.play]}</p>
+      </div>
     </div>
   );
 }
