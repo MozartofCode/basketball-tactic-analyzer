@@ -72,16 +72,16 @@ export function Landing() {
         <h2>How It Works</h2>
         <ol className="steps">
           <li style={order(0)}>
-            <h3>Add a Video</h3>
-            <p>Footage from the main sideline camera, up to 15 minutes. Replays and close-ups are skipped.</p>
+            <h3>Upload a Clip</h3>
+            <p>Sideline-camera footage, up to 15 minutes.</p>
           </li>
           <li style={order(1)}>
-            <h3>The App Follows the Players</h3>
-            <p>It maps all ten players onto a top-down court and works out who has the ball.</p>
+            <h3>Players Get Tracked</h3>
+            <p>All ten players, mapped onto a top-down court.</p>
           </li>
           <li style={order(2)}>
-            <h3>Watch Each Play</h3>
-            <p>Plays are grouped by team and kind. Click one to watch it with the players highlighted.</p>
+            <h3>Watch the Plays</h3>
+            <p>Every play as its own clip, ready to share.</p>
           </li>
         </ol>
       </Reveal>
