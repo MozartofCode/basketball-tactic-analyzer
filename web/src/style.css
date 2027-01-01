@@ -59,7 +59,13 @@ button { cursor: pointer; }
 }
 .drop.over { border-color: var(--green); background: #e3f3ea; }
 .drop-icon, .promises svg { width: 2.5rem; height: 2.5rem; fill: none; stroke: var(--green); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.drop .drop-title { font: 850 2rem/1 var(--title); }
+.drop .drop-title { padding: 0 0.5rem; background: var(--sheet); border: 0; font: 850 2rem/1.05 var(--title); cursor: pointer; }
+.drop .drop-title::after { content: ""; position: absolute; inset: 0; }
+.drop:has(.drop-title):hover { border-color: var(--green); }
+.drop:has(.drop-title):hover .drop-icon { transform: translateY(-6px); }
+.drop:has(.drop-title:focus-visible) { outline: 3px solid var(--green); outline-offset: 2px; }
+.drop .drop-title:focus-visible { outline: none; }
+.drop.over .drop-title { background: none; }
 .drop.over .drop-icon { transform: translateY(-6px); }
 .drop-icon { transition: transform 0.2s; }
 .analyze h1 { margin-bottom: 1.25rem; }

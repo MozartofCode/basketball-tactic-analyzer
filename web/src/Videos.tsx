@@ -74,8 +74,9 @@ export function Upload({ test = false, onDone }: { test?: boolean; onDone: (game
       {share === null ? (
         <>
           <svg className="drop-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4" /></svg>
-          <p className="drop-title">Drop a game video here</p>
-          <button className="primary" onClick={() => input.current?.click()}>Choose a video</button>
+          <button className="drop-title" onClick={() => input.current?.click()}>
+            Drop a game video, or click to choose one
+          </button>
           <p>Main TV camera view · up to 15 minutes</p>
         </>
       ) : (
