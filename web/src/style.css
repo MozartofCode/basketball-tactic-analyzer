@@ -206,6 +206,12 @@ kbd { display: inline-block; min-width: 1.6rem; padding: 0 0.35rem; border: 1px 
 .second { display: inline-block; padding: calc(0.7rem - 2px) 1.4rem; border: 2px solid var(--ink); border-radius: 6px; font-weight: 650; text-decoration: none; }
 .second:hover { background: var(--ink); color: #fff; }
 .reel { min-width: 0; container-type: inline-size; }
+/* The two hero buttons shrink with their column, so they stay side by side next to the video. */
+.hero > :first-child { min-width: 0; container-type: inline-size; }
+.hero .actions .big { padding: 0.85em 1.3em; font-size: clamp(0.8125rem, 3.1cqw, 1.1875rem); white-space: nowrap; }
+.hero .actions .second.big { padding: calc(0.85em - 2px) 1.3em calc(0.85em - 2px) 1em; }
+.hero .actions .stack .badge { width: 1.45em; margin-left: -0.45em; }
+.hero .actions .stack .badge:first-child { margin-left: 0; }
 .tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: min(0.3rem, 0.8cqw); margin-top: 1.1rem; }
 .tabs button { position: relative; overflow: hidden; padding: 0.35rem min(0.6rem, 1.6cqw); font-size: clamp(0.8125rem, 2.85cqw, 1.0625rem); white-space: nowrap; background: var(--sheet); border: 2px solid transparent; border-radius: 999px; font-weight: 600; transition: background 0.2s, color 0.2s, transform 0.2s; }
 .tabs button:hover { border-color: var(--ink); transform: translateY(-2px); }
