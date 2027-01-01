@@ -62,10 +62,10 @@ export function Landing() {
       </section>
 
       <dl className="figures">
-        <div><dt><Count value={TEAMS.length} /></dt><dd>NBA teams with examples</dd></div>
-        <div><dt><Count value={examples?.length ?? 0} /></dt><dd>example clips</dd></div>
-        <div><dt><Count value={all.length} /></dt><dd>plays found in them</dd></div>
-        <div><dt><Count value={Object.keys(PLAY_NAMES).length} /></dt><dd>kinds of play recognized</dd></div>
+        <div><dt><Count value={TEAMS.length} /></dt><dd>NBA teams</dd></div>
+        <div><dt><Count value={examples?.length ?? 0} /></dt><dd>Game clips</dd></div>
+        <div><dt><Count value={all.length} /></dt><dd>Plays found</dd></div>
+        <div><dt><Count value={Object.keys(PLAY_NAMES).length} /></dt><dd>Play types</dd></div>
       </dl>
 
       <Reveal>
