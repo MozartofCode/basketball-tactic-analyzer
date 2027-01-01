@@ -83,14 +83,6 @@ function groups<T>(items: T[], key: (item: T) => string): [string, T[]][] {
   return [...found].sort((a, b) => b[1].length - a[1].length);
 }
 
-function save(text: string, name: string) {
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
-}
-
 /** One game for a coaching staff: what each team ran, where, how it went, and a film session. */
 export function Report({ id }: { id: string }) {
   const [game, setGame] = useState<Game | null>(null);
@@ -144,7 +136,6 @@ export function Report({ id }: { id: string }) {
   });
   const sides = [0, 0, 0]; // left of the lane, in line with it, right of it
   for (const { at } of starts) sides[at[0] < 17 ? 0 : at[0] > 33 ? 2 : 1]++;
-  const reel = (list: Play[]) => `/api/games/${game.id}/reel?plays=${list.map((p) => p.id).join(",")}`;
 
   function tag(play: Play, tags: Tags) {
     const swap = (next: Play) => setGame((g) => g && { ...g, plays: g.plays!.map((p) => (p.id === next.id ? next : p)) });
@@ -164,17 +155,6 @@ export function Report({ id }: { id: string }) {
     requestAnimationFrame(() => player.current?.scrollIntoView({ block: "center", behavior: "smooth" }));
   }
 
-  function numbers() {
-    const cell = (value: string | number) => `"${String(value).replaceAll('"', '""')}"`;
-    const rows = all.map((p) => [
-      clock(p.start), names[p.team], named(p.play), OUTCOMES[p.outcome] ?? "",
-      COVERAGES[covered(p)] ?? "", p.play === "pick_and_roll" && covered(p) ? (p.coverage ? "no" : "yes") : "",
-      p.starred ? "yes" : "", p.note,
-    ]);
-    const head = ["Time", "Team", "Play", "Outcome", "Pick-and-roll defense", "Defense is a guess", "Film session", "Note"];
-    save([head, ...rows].map((r) => r.map(cell).join(",")).join("\r\n"), `${game!.name} plays.csv`);
-  }
-
   const now = watching?.list[watching.at];
 
   const total = tally(plays);
@@ -184,7 +164,7 @@ export function Report({ id }: { id: string }) {
       <header>
         <p className="no-print"><a href={`#/${game.id}`}>← Back to the clips</a></p>
         <h1>Coach Report</h1>
-        <p className="lead">{game.name}</p>
+        <p className="lead">{game.name}<span className="only-print"> · {names[team]}</span></p>
         <div className="actions no-print">
           <div className="segments" role="group" aria-label="Team">
             {([0, 1] as const).map((side) => (
@@ -193,8 +173,6 @@ export function Report({ id }: { id: string }) {
               </button>
             ))}
           </div>
-          <button className="quiet" onClick={() => print()}>Print</button>
-          <button className="quiet" onClick={numbers}>Download spreadsheet</button>
         </div>
         {error && <p className="error" role="alert">{error}</p>}
       </header>
@@ -205,8 +183,12 @@ export function Report({ id }: { id: string }) {
         <>
           <dl className="stats">
             <div><dt>{plays.length}</dt><dd>{plays.length === 1 ? "play found" : "plays found"}</dd></div>
-            <div><dt>{total.scored}</dt><dd>scored</dd></div>
-            <div><dt>{total.each}</dt><dd>points per play</dd></div>
+            {total.tagged > 0 && (
+              <>
+                <div><dt>{total.scored}</dt><dd>scored</dd></div>
+                <div><dt>{total.each}</dt><dd>points per play</dd></div>
+              </>
+            )}
           </dl>
 
           <div className="panels">
@@ -248,9 +230,7 @@ export function Report({ id }: { id: string }) {
                     <div key={kind}><dt>{list.length}</dt><dd>{COVERAGES[kind]}</dd></div>
                   ))}
                 </dl>
-                <p className="note">
-                  By {names[1 - team]}.{guessed > 0 && " The app's guess until you set it below."}
-                </p>
+                {guessed > 0 && <p className="note">The app's guess until you set it.</p>}
               </section>
             )}
           </div>
@@ -289,9 +269,8 @@ export function Report({ id }: { id: string }) {
             )}
             {shown.length === 0 && <p className="note">No plays match.</p>}
             {shown.length > 0 && (
-              <>
-                <div className="scroll">
-                  <table className="tags">
+              <div className="scroll">
+                <table className="tags">
                     <thead>
                       <tr><th>Clip</th><th>Play</th><th>Outcome</th><th>Defense</th><th>Note</th><th>Star</th></tr>
                     </thead>
@@ -300,12 +279,8 @@ export function Report({ id }: { id: string }) {
                         <Row key={p.id} play={p} tag={(tags) => tag(p, tags)} watch={() => watch([p])} />
                       ))}
                     </tbody>
-                  </table>
-                </div>
-                <a className="quiet no-print" href={reel(shown)} download>
-                  Download {shown.length === 1 ? "this clip" : `these ${shown.length} clips as one video`}
-                </a>
-              </>
+                </table>
+              </div>
             )}
           </section>
         </>
@@ -330,13 +305,14 @@ export function Report({ id }: { id: string }) {
               <button className="primary" onClick={() => watch(film)}>
                 {film.length === 1 ? "Play" : `Play all ${film.length}`}
               </button>
-              <a className="quiet" href={reel(film)} download>Download as one video</a>
             </div>
           </>
         )}
       </section>
 
-      <p className="note">The app misses many plays and gets some wrong.</p>
+      <p className="no-print end">
+        <button className="primary big" onClick={() => print()}>Download report</button>
+      </p>
     </main>
   );
 }

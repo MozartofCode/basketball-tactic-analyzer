@@ -389,7 +389,7 @@ button.second:disabled { opacity: 0.4; cursor: default; }
 .coach .lead { margin: 0; }
 .coach h2 { margin-bottom: 1rem; font-size: 1.75rem; font-weight: 850; }
 .coach .actions { align-items: center; margin: 1.25rem 0 0; }
-.coach a.quiet { display: inline-block; }
+.coach .end { margin-top: 0.75rem; text-align: center; }
 .panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1.25rem; }
 .panel { min-width: 0; padding: 1.25rem; background: var(--sheet); border-radius: 12px; }
 .panel .note { margin-top: 0.75rem; font-size: 0.9375rem; }
