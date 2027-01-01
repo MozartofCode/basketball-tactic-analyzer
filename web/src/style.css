@@ -309,19 +309,15 @@ kbd { display: inline-block; min-width: 1.6rem; padding: 0 0.35rem; border: 1px 
 .strip li a:hover { opacity: 1; transform: scale(1.12); }
 .strip li a[aria-current] { opacity: 1; }
 .strip li a[aria-current] .plate { box-shadow: 0 0 0 3px var(--team); }
-.banner .badge { position: relative; width: clamp(4rem, 9vw, 6.5rem); margin-bottom: 0.5rem; filter: drop-shadow(0 0.6rem 0.6rem rgb(0 0 0 / 0.35)); }
+.banner .badge { position: relative; flex: none; width: clamp(3.75rem, 8vw, 5.5rem); filter: drop-shadow(0 0.6rem 0.6rem rgb(0 0 0 / 0.35)); }
 .strip { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; }
 .strip ul { display: flex; gap: 0.3rem; overflow-x: auto; padding: 5px; scrollbar-width: none; }
 .strip ul::-webkit-scrollbar { display: none; }
-.banner { position: relative; overflow: hidden; display: grid; gap: 0.35rem; padding: clamp(1.25rem, 3vw, 2.25rem); background: var(--team); border-bottom: 8px solid var(--accent); border-radius: 4px; color: #fff; }
-.banner h1 { font-size: clamp(3rem, 9vw, 6.5rem); font-weight: 850; line-height: 0.88; }
+.banner { position: relative; overflow: hidden; display: flex; align-items: center; gap: clamp(0.9rem, 2.5vw, 1.5rem); padding: clamp(1rem, 2.5vw, 1.5rem) clamp(1.25rem, 3vw, 2.25rem); background: var(--team); border-bottom: 8px solid var(--accent); border-radius: 4px; color: #fff; }
+.banner h1 { font-size: clamp(2.25rem, 6.5vw, 4.25rem); font-weight: 850; line-height: 0.95; }
 .banner p { position: relative; font-weight: 600; }
-.banner .tally { margin-top: 0.5rem; font-variant-numeric: tabular-nums; }
-.banner h1, .banner .step { position: relative; }
-.banner .mark { position: absolute; right: -0.04em; bottom: -0.24em; transform: translate(calc(var(--px, 0) * -2.5rem), calc(var(--py, 0) * -1.5rem)); transition: transform 0.3s ease-out; font: 850 clamp(9rem, 26vw, 19rem)/1 var(--title); opacity: 0.13; user-select: none; }
-.step { display: flex; gap: 0.5rem; margin-top: 0.75rem; }
-.step a { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border: 2px solid #fff; border-radius: 6px; font-size: 1.25rem; text-decoration: none; }
-.step a:hover { background: #fff; color: var(--team); }
+.banner > div { position: relative; min-width: 0; }
+.banner .mark { position: absolute; right: -0.04em; bottom: -0.24em; transform: translate(calc(var(--px, 0) * -2.5rem), calc(var(--py, 0) * -1.5rem)); transition: transform 0.3s ease-out; font: 850 clamp(6rem, 16vw, 11rem)/1 var(--title); opacity: 0.13; user-select: none; }
 .banner :focus-visible { outline-color: #fff; }
 
 .mix { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1.5rem 0 0; }

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { clock, PLAY_NAMES, type Game } from "./api";
 import { Badge } from "./Badge";
 import { Diagram } from "./Diagram";
-import { Count, order, tilt } from "./motion";
+import { order, tilt } from "./motion";
 import { BY_CODE, examplesFor, TEAMS, useExamples, type Team } from "./nba";
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
@@ -155,7 +155,6 @@ function TeamPage({ team, examples }: { team: Team; examples: Game[] | null }) {
   const counts = new Map<string, number>();
   for (const p of clips.flatMap((g) => g.plays!)) counts.set(p.play, (counts.get(p.play) ?? 0) + 1);
   const total = [...counts.values()].reduce((a, b) => a + b, 0);
-  const busy = clips.filter((g) => g.status === "queued" || g.status === "running").length;
 
   const strip = useRef<HTMLUListElement>(null);
   useEffect(() => {
@@ -205,22 +204,9 @@ function TeamPage({ team, examples }: { team: Team; examples: Game[] | null }) {
       >
         <span className="mark" aria-hidden="true">{team.code.toUpperCase()}</span>
         <Badge team={team} />
-        <p>{team.conference}ern Conference · {team.division}</p>
-        <h1>{team.city} {team.name}</h1>
-        <p className="tally">
-          {examples ? (
-            <>
-              <Count value={clips.length} /> {clips.length === 1 ? "clip" : "clips"} · <Count value={total} />{" "}
-              {total === 1 ? "play" : "plays"} found
-            </>
-          ) : (
-            "Loading"
-          )}
-          {busy > 0 && ` · ${busy} still being analyzed`}
-        </p>
-        <div className="step">
-          <a href={`#/teams/${before.code}`} aria-label={`Previous team: ${before.city} ${before.name}`}>←</a>
-          <a href={`#/teams/${after.code}`} aria-label={`Next team: ${after.city} ${after.name}`}>→</a>
+        <div>
+          <p>{team.conference}ern Conference · {team.division}</p>
+          <h1>{team.city} {team.name}</h1>
         </div>
       </header>
       {total > 0 && (
