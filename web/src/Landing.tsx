@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { PLAY_NAMES, PLAY_NOTES, type Game, type Play } from "./api";
-import { Badge } from "./Badge";
 import { Court3D } from "./Court3D";
 import { Diagram } from "./Diagram";
 import { Count, order, Reveal, tilt } from "./motion";
@@ -80,30 +79,6 @@ export function Landing() {
           ))}
         </ul>
       </Reveal>
-
-      <Reveal>
-        <h2>Start with a team</h2>
-        {(["East", "West"] as const).map((side) => (
-          <div key={side} className="marquee">
-            <ul>
-              {[0, 1].flatMap((copy) =>
-                TEAMS.filter((t) => t.conference === side).map((t) => (
-                  <li key={t.code + copy} aria-hidden={copy === 1 || undefined}>
-                    <a
-                      href={`#/teams/${t.code}`}
-                      tabIndex={copy === 1 ? -1 : undefined}
-                      style={{ "--team": t.color } as React.CSSProperties}
-                    >
-                      <Badge team={t} /> {t.city} {t.name}
-                    </a>
-                  </li>
-                )),
-              )}
-            </ul>
-          </div>
-        ))}
-      </Reveal>
-
     </main>
   );
 }

@@ -12,29 +12,26 @@ export function Teams({ code }: { code: string }) {
   const { examples, error } = useExamples();
   const team = BY_CODE.get(code);
   useEffect(() => {
-    document.title = team ? `${team.city} ${team.name} | Tactic Analyzer` : "Teams | Tactic Analyzer";
-    return () => void (document.title = "Tactic Analyzer");
+    document.title = team ? `${team.city} ${team.name} | Hoop Lens` : "Teams | Hoop Lens";
+    return () => void (document.title = "Hoop Lens");
   }, [team]);
   return (
     <main className="wide">
       {error && <p className="error" role="alert">{error}</p>}
-      {team ? <TeamPage key={team.code} team={team} examples={examples} /> : <Picker examples={examples} />}
+      {team ? <TeamPage key={team.code} team={team} examples={examples} /> : <Picker />}
     </main>
   );
 }
 
 /** A team select screen: flick through the badges, then open the one in the middle. */
-function Picker({ examples }: { examples: Game[] | null }) {
+function Picker() {
   const [side, setSide] = useState<"All" | "East" | "West">("All");
-  const [query, setQuery] = useState("");
   const [code, setCode] = useState(() => sessionStorage.getItem("team") ?? TEAMS[0].code);
   const shown = TEAMS.filter((t) => side === "All" || t.conference === side);
   const at = Math.max(shown.findIndex((t) => t.code === code), 0);
   const team = shown[at];
   const swipe = useRef<number | null>(null);
   const rolled = useRef(0);
-  const clips = examples ? examplesFor(team.code, examples) : [];
-  const plays = clips.reduce((sum, g) => sum + g.plays!.length, 0);
   const go = (step: number) => setCode(shown[(at + step + shown.length) % shown.length].code);
   const open = () => (location.hash = `#/teams/${team.code}`);
 
@@ -50,13 +47,6 @@ function Picker({ examples }: { examples: Game[] | null }) {
     return () => removeEventListener("keydown", keys);
   });
 
-  function find(text: string) {
-    setQuery(text);
-    const wanted = text.trim().toLowerCase();
-    const match = wanted && shown.find((t) => `${t.city} ${t.name} ${t.code}`.toLowerCase().includes(wanted));
-    if (match) setCode(match.code);
-  }
-
   return (
     <section className="select" style={paint(team)} aria-roledescription="carousel" aria-label="Teams">
       <span className="mark" key={team.code} aria-hidden="true">{team.code.toUpperCase()}</span>
@@ -64,7 +54,6 @@ function Picker({ examples }: { examples: Game[] | null }) {
         <h1>Pick a team</h1>
         <form
           className="filters"
-          role="search"
           onSubmit={(e) => {
             e.preventDefault();
             open();
@@ -77,13 +66,6 @@ function Picker({ examples }: { examples: Game[] | null }) {
               </button>
             ))}
           </div>
-          <input
-            type="search"
-            value={query}
-            placeholder="Find a team"
-            aria-label="Find a team"
-            onChange={(e) => find(e.target.value)}
-          />
         </form>
       </header>
 
@@ -128,9 +110,6 @@ function Picker({ examples }: { examples: Game[] | null }) {
         <div aria-live="polite" key={team.code}>
           <p>{team.conference}ern Conference · {team.division}</p>
           <h2><small>{team.city}</small> {team.name}</h2>
-          <p className="tally">
-            {examples ? `${plural(clips.length, "clip")} · ${plural(plays, "play")} found` : " "}
-          </p>
         </div>
         <button className="arrow" onClick={() => go(1)} aria-label="Next team">→</button>
       </div>

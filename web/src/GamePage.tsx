@@ -29,8 +29,8 @@ export function GamePage({ id }: { id: string }) {
   }, [id, waiting]);
 
   useEffect(() => {
-    document.title = game ? `${game.name} | Tactic Analyzer` : "Tactic Analyzer";
-    return () => void (document.title = "Tactic Analyzer");
+    document.title = game ? `${game.name} | Hoop Lens` : "Hoop Lens";
+    return () => void (document.title = "Hoop Lens");
   }, [game]);
 
   if (!game) return <main className="narrow">{error && <p className="error" role="alert">{error}</p>}</main>;

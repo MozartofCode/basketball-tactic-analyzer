@@ -53,7 +53,7 @@ def create_app(home: Path = Path("data/games"), start_worker: bool = True) -> Fa
             with contextlib.suppress(asyncio.CancelledError):
                 await watcher
 
-    app = FastAPI(title="Basketball Tactic Analyzer", lifespan=lifespan)
+    app = FastAPI(title="Hoop Lens", lifespan=lifespan)
     # The app has no login, so only answer requests addressed to this computer.
     app.add_middleware(
         TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"]

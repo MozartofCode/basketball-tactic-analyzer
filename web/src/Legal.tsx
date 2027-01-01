@@ -5,8 +5,8 @@ const UPDATED = "January 1, 2027";
 
 function Page({ title, children }: { title: string; children: ReactNode }) {
   useEffect(() => {
-    document.title = `${title} | Tactic Analyzer`;
-    return () => void (document.title = "Tactic Analyzer");
+    document.title = `${title} | Hoop Lens`;
+    return () => void (document.title = "Hoop Lens");
   }, [title]);
   return (
     <main className="legal">
@@ -27,7 +27,7 @@ export function Privacy() {
   return (
     <Page title="Privacy">
       <p className="lead">
-        Tactic Analyzer has no accounts, no ads and no tracking. It does not ask for your name or email.
+        Hoop Lens has no accounts, no ads and no tracking. It does not ask for your name or email.
       </p>
       <h2>Videos you add</h2>
       <ul>
@@ -69,7 +69,7 @@ export function Privacy() {
 export function Terms() {
   return (
     <Page title="Terms of use">
-      <p className="lead">By using Tactic Analyzer you agree to these terms. If you don't, please don't use it.</p>
+      <p className="lead">By using Hoop Lens you agree to these terms. If you don't, please don't use it.</p>
       <h2>What it is</h2>
       <p>
         A free, open-source prototype that looks for basketball plays in video. It misses many plays
@@ -90,7 +90,7 @@ export function Terms() {
       </p>
       <h2>Names, logos and footage</h2>
       <p>
-        Tactic Analyzer is an independent project. It is not affiliated with, sponsored by or endorsed
+        Hoop Lens is an independent project. It is not affiliated with, sponsored by or endorsed
         by the NBA or any of its teams. Team names and logos are trademarks of their owners and are
         shown only to identify the teams. Example footage comes from the BARD research dataset; see{" "}
         <a href="#/credits">Credits</a>.
@@ -120,7 +120,7 @@ export function Terms() {
 export function Credits() {
   return (
     <Page title="Credits and licenses">
-      <p className="lead">Tactic Analyzer is built on other people's open work. Thank you to all of them.</p>
+      <p className="lead">Hoop Lens is built on other people's open work. Thank you to all of them.</p>
       <h2>The app</h2>
       <p>
         © 2027 Bertan Berker. Free software under the{" "}
@@ -168,7 +168,7 @@ export function Footer() {
   return (
     <footer className="site">
       <div>
-        <strong>Tactic Analyzer</strong>
+        <strong>Hoop Lens</strong>
         <p>© 2027 Bertan Berker. Free and open source. Not affiliated with the NBA or any team.</p>
       </div>
       <nav aria-label="Legal">
