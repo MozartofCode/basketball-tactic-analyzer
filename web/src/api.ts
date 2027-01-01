@@ -3,6 +3,18 @@ export type Path = {
   role: string | null;
   points: [number, number][];
   mark?: number;
+  /** How many points after the start of the play the path begins. */
+  from?: number;
+};
+
+export type Card = {
+  id: string;
+  play: string;
+  team: 0 | 1;
+  team_name: string;
+  game_name: string;
+  start: number;
+  diagram: Path[];
 };
 
 export type Play = {
@@ -104,6 +116,8 @@ export const addLabel = (game: string, label: Omit<Label, "id" | "unsure"> & { u
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(label),
   });
+export const sharePlay = (id: number) => call<{ id: string }>(`/plays/${id}/share`, { method: "POST" });
+export const getCard = (id: string) => call<Card>(`/cards/${id}`);
 export const deleteGame = (id: string) => call<void>(`/games/${id}`, { method: "DELETE" });
 export const changeGame = (id: string, changes: Partial<Game>) =>
   call<Game>(`/games/${id}`, {

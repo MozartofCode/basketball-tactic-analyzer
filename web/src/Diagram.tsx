@@ -3,7 +3,7 @@ import type { Path } from "./api";
 type Point = [number, number];
 
 /** Court feet (basket at x = 5.25) to the drawing: basket on top, seen from above. */
-const place = ([x, y]: Point): Point => [50 - y, x];
+export const place = ([x, y]: Point): Point => [50 - y, x];
 const DRIBBLES = new Set(["Ball handler", "Isolation", "Post player", "Receiver"]);
 
 function smooth(points: Point[]): string {
@@ -48,7 +48,7 @@ function wavy(points: Point[]): string {
   return `M${waved.map((p) => p.map((v) => v.toFixed(2)).join(" ")).join("L")}`;
 }
 
-function heading(points: Point[], at: number): number {
+export function heading(points: Point[], at: number): number {
   const end = points[at];
   for (let i = at - 1; i >= 0; i--) {
     const [dx, dy] = [end[0] - points[i][0], end[1] - points[i][1]];

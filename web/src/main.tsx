@@ -3,6 +3,7 @@ import "@fontsource-variable/sofia-sans-extra-condensed";
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Accuracy } from "./Accuracy";
+import { CardPage } from "./Card";
 import { GamePage } from "./GamePage";
 import { Landing } from "./Landing";
 import { Credits, Footer, Privacy, Terms } from "./Legal";
@@ -13,11 +14,14 @@ import { Analyze } from "./Videos";
 import "./style.css";
 
 const current = () => location.hash.replace(/^#\/?/, "");
+/** A shared play has a real address, /play/..., so a pasted link can show a preview. */
+const card = location.pathname.match(/^\/play\/([\w-]+)\/?$/)?.[1];
 
 function App() {
   const [id, setId] = useState(current);
   useEffect(() => {
     const change = () => {
+      if (card) return location.replace(`/${location.hash}`); // the other pages live at /
       setId(current());
       scrollTo(0, 0);
     };
@@ -26,7 +30,7 @@ function App() {
   }, []);
   return (
     <>
-      <Page key={id.startsWith("teams") ? "teams" : id} id={id} />
+      {card ? <CardPage id={card} /> : <Page key={id.startsWith("teams") ? "teams" : id} id={id} />}
       <Footer />
     </>
   );

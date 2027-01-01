@@ -1,6 +1,7 @@
 """Uploaded videos and their plays, in one SQLite file next to the video folders."""
 
 import json
+import secrets
 import sqlite3
 import time
 import uuid
@@ -30,6 +31,12 @@ CREATE TABLE IF NOT EXISTS labels (
     id INTEGER PRIMARY KEY, game TEXT NOT NULL REFERENCES games(id) ON DELETE CASCADE,
     play TEXT NOT NULL, team INTEGER NOT NULL, start REAL NOT NULL, end REAL NOT NULL,
     unsure INTEGER NOT NULL
+);
+-- A play someone chose to share: a copy of its drawing, kept after the video is deleted.
+CREATE TABLE IF NOT EXISTS cards (
+    id TEXT PRIMARY KEY, source INTEGER NOT NULL UNIQUE,  -- the play it was copied from
+    play TEXT NOT NULL, team INTEGER NOT NULL, team_name TEXT NOT NULL, game_name TEXT NOT NULL,
+    start REAL NOT NULL, diagram TEXT NOT NULL, created REAL NOT NULL
 );
 """
 
@@ -155,6 +162,28 @@ class Store:
         with self._open() as db:
             row = db.execute("SELECT * FROM plays WHERE id = ?", (play,)).fetchone()
             return dict(row) if row else None
+
+    def share(self, play: int) -> str | None:
+        """The id of the play's card, made on the first call. None when the play is gone."""
+        with self._open() as db:
+            db.execute(
+                "INSERT OR IGNORE INTO cards (id, source, play, team, team_name, game_name, start,"
+                " diagram, created) SELECT ?, p.id, p.play, p.team,"
+                " CASE p.team WHEN 0 THEN g.team_a ELSE g.team_b END, g.name, p.start, p.diagram, ?"
+                " FROM plays p JOIN games g ON g.id = p.game"
+                " WHERE p.id = ? AND NOT (g.test AND NOT g.labeled)",
+                (secrets.token_urlsafe(8), time.time(), play),
+            )
+            row = db.execute("SELECT id FROM cards WHERE source = ?", (play,)).fetchone()
+            return row["id"] if row else None
+
+    def card(self, card: str) -> dict | None:
+        with self._open() as db:
+            row = db.execute(
+                "SELECT id, play, team, team_name, game_name, start, diagram FROM cards"
+                " WHERE id = ?", (card,),
+            ).fetchone()  # fmt: skip
+            return {**dict(row), "diagram": json.loads(row["diagram"])} if row else None
 
     def update(self, game: str, **values) -> bool:
         """False when the game has been deleted. Column names come from code, never from users."""

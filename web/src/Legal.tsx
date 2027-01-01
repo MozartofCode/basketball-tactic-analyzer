@@ -38,6 +38,11 @@ export function Privacy() {
           There is no list of uploads. A video's page can be opened only with its link, which is long
           and random. Anyone you give the link to can watch the clips until they are deleted.
         </li>
+        <li>
+          If you press Share on a play, a drawing of it gets a link of its own: where the players
+          moved, the play, and the names you gave the video and the team. It never includes the
+          video, and it stays after the video is deleted.
+        </li>
         <li>Your videos are not used to train anything and are not shared with anyone.</li>
       </ul>
       <h2>What Your Browser Keeps</h2>

@@ -2,6 +2,7 @@
 
 import asyncio
 import contextlib
+import html
 import multiprocessing
 import shutil
 import time
@@ -9,7 +10,7 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
@@ -190,6 +191,45 @@ def create_app(home: Path = Path("data/games"), start_worker: bool = True) -> Fa
         if path is None or not path.exists():
             raise HTTPException(404, "This clip no longer exists.")
         return FileResponse(path, media_type="video/mp4")
+
+    @app.post("/api/plays/{play}/share")
+    def share(play: int):
+        """Make the play's card: its drawing without any footage, on a link that can be passed on."""
+        card = store.share(play)
+        if card is None:
+            raise HTTPException(404, "This play no longer exists.")
+        return {"id": card}
+
+    @app.get("/api/cards/{card}")
+    def read_card(card: str):
+        found = store.card(card)
+        if found is None:
+            raise HTTPException(404, "This play card doesn't exist.")
+        return found
+
+    @app.get("/play/{card}")
+    def card_page(card: str):
+        """The website, titled for this card so a pasted link shows what it is."""
+        page, found = WEB / "index.html", store.card(card)
+        if not page.exists():
+            raise HTTPException(404, "The website isn't built.")
+        text = page.read_text()
+        if found:
+            name = found["play"].replace("_", " ").capitalize()
+            title = html.escape(f"{name}: {found['team_name']} | Hoop Lens", quote=True)
+            about = html.escape(
+                f"An animated drawing of a {name.lower()} found in {found['game_name']}"
+                " by Hoop Lens, which finds the plays in basketball video.", quote=True,
+            )  # fmt: skip
+            tags = (
+                f"<title>{title}</title>"
+                f'<meta name="description" content="{about}" />'
+                f'<meta property="og:title" content="{title}" />'
+                f'<meta property="og:description" content="{about}" />'
+                '<meta property="og:type" content="website" />'
+            )
+            text = text.replace("<title>Hoop Lens</title>", tags, 1)
+        return HTMLResponse(text, status_code=200 if found else 404)
 
     if WEB.exists():
         app.mount("/", StaticFiles(directory=WEB, html=True))

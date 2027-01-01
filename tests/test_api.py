@@ -60,9 +60,17 @@ def test_upload_to_clip(client, video, monkeypatch):  # noqa: F811
 
     renamed = client.patch(f"/api/games/{game['id']}", json={"team_a": " Celtics "}).json()
     assert (renamed["team_a"], renamed["team_b"]) == ("Celtics", "Team 2")
+    card = client.post(f"/api/plays/{play['id']}/share").json()["id"]
+    assert client.post(f"/api/plays/{play['id']}/share").json()["id"] == card
     assert client.delete(f"/api/games/{game['id']}").status_code == 204
     assert not client.store.folder(game["id"]).exists()
     assert client.get(f"/api/plays/{play['id']}/clip").status_code == 404
+    kept = client.get(f"/api/cards/{card}").json()  # the shared drawing outlives the video
+    assert (kept["play"], kept["game_name"]) == ("isolation", "Lakers at Celtics")
+    assert kept["team_name"] == ("Celtics", "Team 2")[play["team"]]
+    assert kept["diagram"] == play["diagram"] and "from" in kept["diagram"][0]
+    assert client.post(f"/api/plays/{play['id'] + 99}/share").status_code == 404
+    assert client.get("/api/cards/nothing").status_code == 404
 
 
 def test_bad_uploads_leave_nothing_behind(client, tmp_path):

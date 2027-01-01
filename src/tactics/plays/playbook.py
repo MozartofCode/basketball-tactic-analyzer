@@ -30,7 +30,8 @@ def playbook(tracks: CourtTracks, model) -> list[dict]:
 def diagram(possession: Possession, event: Event) -> list[dict]:
     """Each player's smoothed path in feet, five points a second, attacking the basket at x = 5.25.
 
-    `mark` is the point of a path where a screen is set or the ball is handed over.
+    `mark` is the point of a path where a screen is set or the ball is handed over, and `from`
+    is how many points after the start of the play the path begins.
     """
     lo, hi = max(0, int(event.start * FPS)), int(event.end * FPS) + 1
     roles = dict(
@@ -48,7 +49,7 @@ def diagram(possession: Possession, event: Event) -> list[dict]:
         whole = np.column_stack([np.interp(times, seen, xy[seen, k]) for k in (0, 1)])
         padded = np.pad(whole, ((2, 2), (0, 0)), mode="edge")
         smooth = np.column_stack([np.convolve(padded[:, k], np.ones(5) / 5, "valid") for k in (0, 1)])
-        path = {"offense": slot < SLOTS, "role": roles.get(slot),
+        path = {"offense": slot < SLOTS, "role": roles.get(slot), "from": int(seen[0]) // 2,
                 "points": np.round(smooth[::2], 1).tolist()}  # fmt: skip
         if path["role"] in ("Screener", "Passer"):
             path["mark"] = int(np.clip((action - seen[0]) // 2, 0, len(path["points"]) - 1))
