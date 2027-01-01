@@ -10,8 +10,8 @@ player and court positions the app found. In the app you see the original footag
 
 It recognizes five plays: pick and roll, handoff, isolation, post-up and off-ball screen.
 
-**How good is it?** On 20 unseen NBA games it found about a third of the plays (19 of 54), and 61%
-of the plays it reported were right (19 of 31). The answers it was compared with were
+**How good is it?** On 20 unseen NBA games it found about a third of the plays (19 of 54), and 70%
+of the plays it reported were right (19 of 27). The answers it was compared with were
 [labeled by AI, not by a person](#real-broadcasts). Treat it as a working prototype.
 
 ## Use it
@@ -60,13 +60,13 @@ can learn from NBA position data instead of thousands of hand-labelled videos.
 | Play | Real plays | Found | Wrongly reported | F1 |
 |---|---|---|---|---|
 | Pick and roll | 28 | 10 | 1 | 0.51 |
-| Handoff | 8 | 2 | 1 | 0.36 |
-| Isolation | 8 | 3 | 3 | 0.43 |
-| Post-up | 0 | 0 | 2 | n/a |
-| Off-ball screen | 10 | 4 | 5 | 0.42 |
-| All | 54 | 19 (35%) | 12 | 0.45 |
+| Handoff | 8 | 2 | 2 | 0.33 |
+| Isolation | 8 | 3 | 2 | 0.46 |
+| Post-up | 0 | 0 | 1 | n/a |
+| Off-ball screen | 10 | 4 | 2 | 0.50 |
+| All | 54 | 19 (35%) | 8 | 0.47 |
 
-The likely range is 21% to 51% for plays found and 43% to 78% for reports that were right. The team
+The likely range is 21% to 51% for plays found and 50% to 91% for reports that were right. The team
 was right for every play found.
 
 **Who labeled the plays.** AI reviewers (Claude) did, from still frames at three per second, without
@@ -88,7 +88,7 @@ F1 0.62 against 0.59), but not on the 20 real games above:
 
 | Model | Found | Wrongly reported | F1 |
 |---|---|---|---|
-| Current | 19 of 54 (35%) | 12 | 0.45 |
+| Current, at the time | 19 of 54 (35%) | 12 | 0.45 |
 | More realistic damage | 15 of 54 (28%) | 7 | 0.39 |
 
 With so few plays, a gap this small could be chance. There is no sign of an improvement, so the app
@@ -115,8 +115,10 @@ real broadcasts.
 
 ### Court mapping
 
-On 190 frames from games not used in training, the typical position error is 0.96 ft, and 90% of
-mapped frames are under 2.85 ft. No court was found in 11 frames.
+On 190 frames from games not used in training, the typical position error is 0.99 ft, and 90% of
+mapped frames are under 1.64 ft. No court was found in 1 frame. A larger court model was used at
+first: it missed the court in 12 frames, and replacing it cut the wrong play reports above from
+12 to 8.
 
 ### Player and ball detection
 

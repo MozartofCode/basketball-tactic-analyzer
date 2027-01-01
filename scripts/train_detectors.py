@@ -40,7 +40,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("model", choices=["players", "court"])
     parser.add_argument("--epochs", type=int)
-    parser.add_argument("--start", type=Path, default=MODELS / "yolo11s-pose.pt",
+    parser.add_argument("--start", type=Path, default=MODELS / "yolo11n-pose.pt",
                         help="court weights to continue from")
     parser.add_argument("--resume", type=Path,
                         help="player checkpoint to resume, e.g. runs/players/last.ckpt; memory use "

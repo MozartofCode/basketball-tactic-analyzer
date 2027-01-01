@@ -25,7 +25,7 @@ def rate(run, items: int) -> float:
 def main():
     noise = np.random.default_rng(0)
     frames = list(noise.integers(0, 255, (BATCH, 1080, 1920, 3), np.uint8))
-    players, pose = ObjectDetector(None), YOLO("models/yolo11s-pose.pt")
+    players, pose = ObjectDetector(None), YOLO("models/yolo11n-pose.pt")
     objects = rate(lambda: players(frames), BATCH)
     court = rate(lambda: pose.predict(frames, device=device(), verbose=False), BATCH)
     needed = 300 * ANALYSIS_FPS
