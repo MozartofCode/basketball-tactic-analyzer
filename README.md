@@ -21,7 +21,10 @@ of the plays it reported were right (19 of 31). The answers it was compared with
 3. Choose a video, wait, and click a play to watch it.
 4. Press Share on a play for an animated drawing of it, without the footage, to download as a
    video or image. Under the plays, a short summary counts what each team ran.
-5. Optional: `uv run python scripts/add_example_videos.py` adds five example clips for every NBA
+5. Open the coach report from that summary: play mix, where plays start, a guess at how each
+   pick and roll was defended, your own outcomes and notes, and a film session to print or
+   download.
+6. Optional: `uv run python scripts/add_example_videos.py` adds five example clips for every NBA
    team (from the BARD dataset, CC BY 4.0). Browse them under Teams.
 
 The trained models are not in this repository, so [train them](#train-the-models) before the first

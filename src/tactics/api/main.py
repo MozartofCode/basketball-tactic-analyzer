@@ -5,6 +5,8 @@ import contextlib
 import html
 import multiprocessing
 import shutil
+import subprocess
+import tempfile
 import time
 from pathlib import Path
 from typing import Literal
@@ -13,6 +15,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
+from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
@@ -32,6 +35,15 @@ class Changes(BaseModel):
     name: str | None = Field(None, min_length=1, max_length=120)
     team_a: str | None = Field(None, min_length=1, max_length=40)
     team_b: str | None = Field(None, min_length=1, max_length=40)
+
+
+class Tags(BaseModel):
+    """What a coach adds to a play in the report."""
+
+    outcome: Literal["", "made2", "made3", "missed", "turnover", "foul", "nothing"] | None = None
+    coverage: Literal["", "switch", "drop", "hedge", "trap", "under"] | None = None
+    note: str | None = Field(None, max_length=500)
+    starred: bool | None = None
 
 
 class Label(BaseModel):
@@ -191,6 +203,36 @@ def create_app(home: Path = Path("data/games"), start_worker: bool = True) -> Fa
         if path is None or not path.exists():
             raise HTTPException(404, "This clip no longer exists.")
         return FileResponse(path, media_type="video/mp4")
+
+    @app.patch("/api/plays/{play}")
+    def tag(play: int, tags: Tags):
+        found = store.play(play)
+        if found is None:
+            raise HTTPException(404, "This play no longer exists.")
+        find(found["game"])
+        return store.tag(play, **tags.model_dump(exclude_none=True))
+
+    @app.get("/api/games/{game}/reel")
+    def reel(game: str, plays: str):
+        """The chosen clips joined into one video, in the order asked for."""
+        found, folder = find(game), store.folder(game) / "clips"
+        clips = {str(p["id"]): folder / p["clip"] for p in found["plays"]}
+        chosen = [clips[i] for i in plays.split(",")[:200] if i in clips and clips[i].exists()]
+        if not chosen:
+            raise HTTPException(404, "None of these clips exist any more.")
+        work = Path(tempfile.mkdtemp())
+        try:
+            (work / "list.txt").write_text("".join(f"file '{c.resolve()}'\n" for c in chosen))
+            command = ["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0"]
+            command += ["-i", "list.txt", "-c", "copy", "-movflags", "+faststart", "reel.mp4"]
+            subprocess.run(command, cwd=work, check=True)
+        except (OSError, subprocess.CalledProcessError):
+            shutil.rmtree(work, ignore_errors=True)
+            raise HTTPException(500, "The clips couldn't be joined into one video.") from None
+        return FileResponse(
+            work / "reel.mp4", media_type="video/mp4", filename=f"{found['name']} clips.mp4",
+            background=BackgroundTask(shutil.rmtree, work, ignore_errors=True),
+        )  # fmt: skip
 
     @app.post("/api/plays/{play}/share")
     def share(play: int):

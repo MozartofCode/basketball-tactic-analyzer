@@ -25,7 +25,14 @@ export type Play = {
   end: number;
   confidence: number;
   diagram: Path[];
+  /** What a coach adds in the report; empty until they do. */
+  outcome: string;
+  coverage: string;
+  note: string;
+  starred: number;
 };
+
+export type Tags = Partial<{ outcome: string; coverage: string; note: string; starred: boolean }>;
 
 export type Label = {
   id: number;
@@ -115,6 +122,12 @@ export const addLabel = (game: string, label: Omit<Label, "id" | "unsure"> & { u
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(label),
+  });
+export const tagPlay = (id: number, tags: Tags) =>
+  call<Play>(`/plays/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(tags),
   });
 export const sharePlay = (id: number) => call<{ id: string }>(`/plays/${id}/share`, { method: "POST" });
 export const getCard = (id: string) => call<Card>(`/cards/${id}`);

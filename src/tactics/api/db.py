@@ -25,7 +25,10 @@ CREATE TABLE IF NOT EXISTS games (
 CREATE TABLE IF NOT EXISTS plays (
     id INTEGER PRIMARY KEY, game TEXT NOT NULL REFERENCES games(id) ON DELETE CASCADE,
     play TEXT NOT NULL, team INTEGER NOT NULL, start REAL NOT NULL, end REAL NOT NULL,
-    confidence REAL NOT NULL, diagram TEXT NOT NULL, clip TEXT NOT NULL
+    confidence REAL NOT NULL, diagram TEXT NOT NULL, clip TEXT NOT NULL,
+    -- what a coach adds in the report; empty until they do
+    outcome TEXT NOT NULL DEFAULT '', coverage TEXT NOT NULL DEFAULT '',
+    note TEXT NOT NULL DEFAULT '', starred INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS labels (
     id INTEGER PRIMARY KEY, game TEXT NOT NULL REFERENCES games(id) ON DELETE CASCADE,
@@ -55,6 +58,12 @@ class Store:
             for column in ("away", "home"):
                 if column not in known:
                     db.execute(f"ALTER TABLE games ADD COLUMN {column} TEXT NOT NULL DEFAULT ''")
+            known = {row["name"] for row in db.execute("PRAGMA table_info(plays)")}
+            for column in ("outcome", "coverage", "note"):  # databases from before the report
+                if column not in known:
+                    db.execute(f"ALTER TABLE plays ADD COLUMN {column} TEXT NOT NULL DEFAULT ''")
+            if "starred" not in known:
+                db.execute("ALTER TABLE plays ADD COLUMN starred INTEGER NOT NULL DEFAULT 0")
 
     @contextmanager
     def _open(self) -> Iterator[sqlite3.Connection]:
@@ -162,6 +171,15 @@ class Store:
         with self._open() as db:
             row = db.execute("SELECT * FROM plays WHERE id = ?", (play,)).fetchone()
             return dict(row) if row else None
+
+    def tag(self, play: int, **values) -> dict | None:
+        """Save a coach's tags on a play. Column names come from code, never from users."""
+        columns = ", ".join(f"{name} = ?" for name in values)
+        with self._open() as db:
+            if values:
+                db.execute(f"UPDATE plays SET {columns} WHERE id = ?", (*values.values(), play))
+            row = db.execute("SELECT * FROM plays WHERE id = ?", (play,)).fetchone()
+            return {**dict(row), "diagram": json.loads(row["diagram"])} if row else None
 
     def share(self, play: int) -> str | None:
         """The id of the play's card, made on the first call. None when the play is gone."""

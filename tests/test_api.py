@@ -60,6 +60,12 @@ def test_upload_to_clip(client, video, monkeypatch):  # noqa: F811
 
     renamed = client.patch(f"/api/games/{game['id']}", json={"team_a": " Celtics "}).json()
     assert (renamed["team_a"], renamed["team_b"]) == ("Celtics", "Team 2")
+    tagged = client.patch(f"/api/plays/{play['id']}", json={"outcome": "made3", "starred": True})
+    assert (tagged.json()["outcome"], tagged.json()["starred"], tagged.json()["note"]) == ("made3", 1, "")
+    assert client.patch(f"/api/plays/{play['id']}", json={"outcome": "dunk"}).status_code == 422
+    twice = client.get(f"/api/games/{game['id']}/reel", params={"plays": f"{play['id']},{play['id']}"})
+    assert twice.status_code == 200 and twice.content[4:8] == b"ftyp"
+    assert client.get(f"/api/games/{game['id']}/reel", params={"plays": "0"}).status_code == 404
     card = client.post(f"/api/plays/{play['id']}/share").json()["id"]
     assert client.post(f"/api/plays/{play['id']}/share").json()["id"] == card
     assert client.delete(f"/api/games/{game['id']}").status_code == 204

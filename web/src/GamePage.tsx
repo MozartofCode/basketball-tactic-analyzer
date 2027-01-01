@@ -223,8 +223,12 @@ function Summary({ game }: { game: Game }) {
       {lines.map(({ name, team, text }) => (
         <p key={team}><b className={`team-${team}`}>{name}</b>{text}</p>
       ))}
+      <p>
+        <a className="primary" href={`#/report/${game.id}`}>Open the coach report</a>
+      </p>
       <p className="note">
-        These count only what the app found. It misses many plays, so read them as a rough picture,
+        The report adds where plays start, outcomes, pick-and-roll defense, notes and a film
+        session. These count only what the app found. It misses many plays, so read them as a rough picture,
         not a full scouting report.
       </p>
     </section>

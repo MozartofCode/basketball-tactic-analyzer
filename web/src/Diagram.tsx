@@ -84,16 +84,23 @@ function Route({ path, order }: { path: Path; order: number }) {
   );
 }
 
+/** The half court seen from above, basket on top. */
+export function Court() {
+  return (
+    <g className="court">
+      <rect x="0" y="0" width="50" height="47" />
+      <path d="M17 0V19H33V0M19 19a6 6 0 0 0 12 0M22 4H28M3 0V14A23.75 23.75 0 0 0 47 14V0M19 47a6 6 0 0 1 12 0" />
+      <circle cx="25" cy="5.25" r="0.75" />
+    </g>
+  );
+}
+
 /** A play drawn the way coaches draw it, from where the players really moved. */
 export function Diagram({ paths }: { paths: Path[] }) {
   const main = paths.filter((p) => p.role);
   return (
     <svg className="diagram" viewBox="-1 -1 52 49" aria-hidden="true">
-      <g className="court">
-        <rect x="0" y="0" width="50" height="47" />
-        <path d="M17 0V19H33V0M19 19a6 6 0 0 0 12 0M22 4H28M3 0V14A23.75 23.75 0 0 0 47 14V0M19 47a6 6 0 0 1 12 0" />
-        <circle cx="25" cy="5.25" r="0.75" />
-      </g>
+      <Court />
       {paths
         .filter((p) => !p.role)
         .map((p, i) => {

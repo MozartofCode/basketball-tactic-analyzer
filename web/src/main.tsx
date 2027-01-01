@@ -6,6 +6,7 @@ import { Accuracy } from "./Accuracy";
 import { CardPage } from "./Card";
 import { GamePage } from "./GamePage";
 import { Landing } from "./Landing";
+import { Report } from "./Report";
 import { Credits, Footer, Privacy, Terms } from "./Legal";
 import { LabelPage } from "./LabelPage";
 import { Teams } from "./Teams";
@@ -45,6 +46,7 @@ function Page({ id }: { id: string }) {
   if (id === "credits") return <Credits />;
   if (id === "accuracy") return <Accuracy />;
   if (id === "training") return <Training />;
+  if (id.startsWith("report/")) return <Report id={id.slice("report/".length)} />;
   if (id.startsWith("label/")) return <LabelPage id={id.slice("label/".length)} />;
   return <GamePage id={id} />;
 }
