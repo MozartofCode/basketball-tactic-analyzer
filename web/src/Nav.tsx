@@ -6,7 +6,11 @@ export function Nav({ id }: { id: string | null }) {
     <header className="topbar">
       <nav aria-label="Main">
         <a className="brand" href="#/" aria-label="Hoop Lens, home">
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7" /></svg>
+          <svg viewBox="0 0 48 48" aria-hidden="true">
+            <path d="M10 17v-7h7M31 10h7v7M38 31v7h-7M17 38h-7v-7" />
+            <circle cx="24" cy="24" r="8" />
+            <path className="seams" d="M24 16v16M16 24h16M19 18c2.5 3.5 2.5 8.5 0 12M29 18c-2.5 3.5-2.5 8.5 0 12" />
+          </svg>
           <b>Hoop Lens</b>
         </a>
         <ul>

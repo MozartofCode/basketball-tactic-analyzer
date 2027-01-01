@@ -50,7 +50,8 @@ button { cursor: pointer; }
 }
 .topbar a { text-decoration: none; }
 .topbar .brand { justify-self: start; display: flex; align-items: center; gap: 0.6rem; padding-right: 0.75rem; border-radius: 999px; }
-.topbar .brand svg { width: 2.5rem; height: 2.5rem; padding: 0.35rem; background: var(--green); border-radius: 50%; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; transition: transform 0.3s; }
+.topbar .brand svg { width: 2.5rem; height: 2.5rem; background: var(--green); border-radius: 50%; fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.3s; }
+.topbar .brand .seams { stroke-width: 2; }
 .topbar .brand:hover svg { transform: rotate(90deg); }
 .topbar .brand b { font: 850 1.75rem/1 var(--title); white-space: nowrap; }
 .topbar ul { display: flex; gap: 0.15rem; padding: 0.25rem; background: var(--board); border-radius: 999px; }
