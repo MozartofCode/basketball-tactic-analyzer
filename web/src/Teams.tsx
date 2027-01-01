@@ -109,7 +109,7 @@ function Picker() {
         <button className="arrow" onClick={() => go(-1)} aria-label="Previous team">←</button>
         <div aria-live="polite" key={team.code}>
           <p>{team.conference}ern Conference · {team.division}</p>
-          <h2><small>{team.city}</small> {team.name}</h2>
+          <h2>{team.city} {team.name}</h2>
         </div>
         <button className="arrow" onClick={() => go(1)} aria-label="Next team">→</button>
       </div>

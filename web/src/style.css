@@ -307,8 +307,7 @@ kbd { display: inline-block; min-width: 1.6rem; padding: 0 0.35rem; border: 1px 
 .chosen { display: flex; justify-content: center; align-items: center; gap: clamp(0.75rem, 4vw, 3rem); margin-top: 0.5rem; text-align: center; }
 .chosen > div { min-width: min(24rem, 55vw); }
 .chosen p { font-weight: 600; }
-.chosen h2 { font-size: clamp(3rem, 9vw, 6rem); font-weight: 850; line-height: 0.9; }
-.chosen h2 small { display: block; font-size: 0.4em; letter-spacing: 0.04em; text-transform: uppercase; }
+.chosen h2 { font-size: clamp(1.6rem, 6.2vw, 4.5rem); font-weight: 850; line-height: 1; white-space: nowrap; }
 .arrow { flex: none; display: grid; place-items: center; width: 3.25rem; height: 3.25rem; padding: 0; border: 2px solid #fff; border-radius: 50%; background: none; color: #fff; font-size: 1.5rem; transition: background 0.15s, color 0.15s, transform 0.15s; }
 .arrow:hover { background: #fff; color: var(--team); transform: scale(1.1); }
 .arrow:active { transform: scale(0.92); }
