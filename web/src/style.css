@@ -354,13 +354,10 @@ kbd { display: inline-block; min-width: 1.6rem; padding: 0 0.35rem; border: 1px 
 .card:hover .go::after { transform: translateX(3px); }
 code { padding: 0.1rem 0.3rem; background: var(--sheet); border-radius: 3px; font-size: 0.9em; }
 
-/* Sharing a play, and the summary under a game */
+/* Sharing a play */
 .share { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.9rem; margin-top: 0.9rem; }
-.share .note { font-size: 0.9375rem; }
 button.second { background: none; }
 button.second:disabled { opacity: 0.4; cursor: default; }
-.summary { grid-column: 1 / -1; display: grid; gap: 0.6rem; max-width: 46rem; padding-top: 1.5rem; border-top: 3px solid var(--ink); }
-.summary h2 { font-size: 2rem; font-weight: 850; }
 .cardpage { display: grid; justify-items: center; gap: 1.25rem; max-width: 36rem; margin: 0 auto; padding: clamp(1rem, 3vw, 2.5rem) 1rem 3rem; }
 .cardpage canvas { display: block; width: 100%; height: auto; border-radius: 14px; box-shadow: 0 2rem 3rem -1.5rem rgb(23 35 60 / 0.55); }
 .cardpage .actions { justify-content: center; margin: 0.5rem 0 0; }

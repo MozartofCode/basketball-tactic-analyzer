@@ -108,7 +108,7 @@ function Playbook({ game }: { game: Game }) {
         <div className="now" aria-live="polite">
           <h2>{PLAY_NAMES[chosen.play] ?? chosen.play}</h2>
           <p><span className={`team-${chosen.team}`}>{names[chosen.team]}</span> at {clock(chosen.start)}</p>
-          <Share key={chosen.id} play={chosen} />
+          <Share key={chosen.id} play={chosen} game={game.id} />
         </div>
       </div>
       <div className="teams">
@@ -145,13 +145,12 @@ function Playbook({ game }: { game: Game }) {
         ))}
         {!game.example && <Remove game={game} />}
       </div>
-      <Summary game={game} />
     </main>
   );
 }
 
 /** Opens the play's card: its drawing in motion, without the footage, on a link to pass on. */
-function Share({ play }: { play: Play }) {
+function Share({ play, game }: { play: Play; game: string }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   function share() {
@@ -167,49 +166,9 @@ function Share({ play }: { play: Play }) {
   return (
     <p className="share">
       <button className="second" onClick={share} disabled={busy}>Share this play</button>
+      <a className="second" href={`#/report/${game}`}>Open the coach report</a>
       {error && <span className="error" role="alert"> {error}</span>}
     </p>
-  );
-}
-
-const listed = (items: string[]) =>
-  items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
-
-/** A few sentences on how many of each play the app found for each team. */
-function Summary({ game }: { game: Game }) {
-  const plays = game.plays!;
-  const lines = [game.team_a, game.team_b].map((name, team) => {
-    const counts = new Map<string, number>();
-    for (const p of plays) if (p.team === team) counts.set(p.play, (counts.get(p.play) ?? 0) + 1);
-    const kinds = [...counts].sort((a, b) => b[1] - a[1]);
-    const total = kinds.reduce((sum, [, count]) => sum + count, 0);
-    if (total === 0) return { name, team, text: " had no plays found." };
-    const parts = kinds.map(([play, count]) => {
-      const kind = (PLAY_NAMES[play] ?? play).toLowerCase();
-      return `${count} ${kind}${count === 1 ? "" : "s"}`;
-    });
-    let text = ` ran ${total === 1 ? "1 play" : `${total} plays`} that the app found: ${listed(parts)}.`;
-    const [top, next] = kinds;
-    if (total >= 3 && (!next || top[1] > next[1])) {
-      const share = Math.round((top[1] / total) * 100);
-      text += ` The ${(PLAY_NAMES[top[0]] ?? top[0]).toLowerCase()} was their most common, ${share}% of them.`;
-    }
-    return { name, team, text };
-  });
-  return (
-    <section className="summary" aria-labelledby="summary">
-      <h2 id="summary">Summary</h2>
-      <p>
-        Hoop Lens found {plays.length === 1 ? "1 play" : `${plays.length} plays`} in {clock(game.seconds)} of
-        video.
-      </p>
-      {lines.map(({ name, team, text }) => (
-        <p key={team}><b className={`team-${team}`}>{name}</b>{text}</p>
-      ))}
-      <p>
-        <a className="primary" href={`#/report/${game.id}`}>Open the coach report</a>
-      </p>
-    </section>
   );
 }
 
