@@ -34,6 +34,23 @@ function Picker() {
   const rolled = useRef(0);
   const go = (step: number) => setCode(shown[(at + step + shown.length) % shown.length].code);
   const open = () => (location.hash = `#/teams/${team.code}`);
+  const wheel = useRef<HTMLDivElement>(null);
+  const turn = useRef(go);
+  turn.current = go;
+
+  useEffect(() => {
+    // A mouse wheel or a trackpad swipe, either way, moves one team at a time however long it lasts.
+    const roll = (e: WheelEvent) => {
+      const moved = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      e.preventDefault(); // the wheel turns the teams here, not the page
+      if (Math.abs(moved) < 12 || e.timeStamp - rolled.current < 320) return;
+      rolled.current = e.timeStamp;
+      turn.current(moved > 0 ? 1 : -1);
+    };
+    const el = wheel.current!;
+    el.addEventListener("wheel", roll, { passive: false });
+    return () => el.removeEventListener("wheel", roll);
+  }, []);
 
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
@@ -69,19 +86,19 @@ function Picker() {
         </form>
       </header>
 
+      <div className="chosen" aria-live="polite" key={team.code}>
+        <p>{team.conference}ern Conference · {team.division}</p>
+        <h2>{team.city} {team.name}</h2>
+      </div>
+
       <div
         className="wheel"
+        ref={wheel}
         onPointerDown={(e) => (swipe.current = e.clientX)}
         onPointerUp={(e) => {
           const moved = swipe.current === null ? 0 : e.clientX - swipe.current;
           swipe.current = null;
           if (Math.abs(moved) > 40) go(moved < 0 ? 1 : -1);
-        }}
-        onWheel={(e) => {
-          // A sideways scroll moves one team at a time, however long the gesture lasts.
-          if (Math.abs(e.deltaX) < 30 || e.timeStamp - rolled.current < 350) return;
-          rolled.current = e.timeStamp;
-          go(e.deltaX > 0 ? 1 : -1);
         }}
       >
         {shown.map((t, i) => {
@@ -105,32 +122,6 @@ function Picker() {
         })}
       </div>
 
-      <div className="chosen">
-        <button className="arrow" onClick={() => go(-1)} aria-label="Previous team">←</button>
-        <div aria-live="polite" key={team.code}>
-          <p>{team.conference}ern Conference · {team.division}</p>
-          <h2>{team.city} {team.name}</h2>
-        </div>
-        <button className="arrow" onClick={() => go(1)} aria-label="Next team">→</button>
-      </div>
-      <p className="enter">
-        <a className="open" href={`#/teams/${team.code}`}>See the {team.name} clips</a>
-      </p>
-
-      <ul className="rail" aria-label="All teams">
-        {shown.map((t) => (
-          <li key={t.code}>
-            <button
-              aria-label={`${t.city} ${t.name}`}
-              aria-pressed={t === team}
-              onClick={() => setCode(t.code)}
-              onDoubleClick={() => (location.hash = `#/teams/${t.code}`)}
-            >
-              <Badge team={t} label />
-            </button>
-          </li>
-        ))}
-      </ul>
     </section>
   );
 }
