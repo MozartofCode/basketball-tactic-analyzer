@@ -23,7 +23,6 @@ export function Analyze() {
           <span>Add videos you have the right to use.</span>
         </li>
       </ul>
-      <p className="fine"><a href="#/privacy">Privacy</a> · <a href="#/terms">Terms</a></p>
     </main>
   );
 }
