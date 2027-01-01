@@ -1,8 +1,7 @@
 import { useState } from "react";
 import { PLAY_NAMES, PLAY_NOTES, type Game, type Play } from "./api";
 import { Court3D } from "./Court3D";
-import { Diagram } from "./Diagram";
-import { Count, order, Reveal, tilt } from "./motion";
+import { Count, order, Reveal } from "./motion";
 import { TEAMS, useExamples } from "./nba";
 
 type Shown = { play: Play; game: Game };
@@ -65,20 +64,6 @@ export function Landing() {
           </li>
         </ol>
       </Reveal>
-
-      <Reveal>
-        <h2>What it recognizes</h2>
-        <ul className="kinds-grid">
-          {kinds.map(({ kind, shown }, i) => (
-            <li key={kind} className="tilt" style={order(i)} {...tilt}>
-              <Diagram paths={shown ? shown.play.diagram : []} />
-              <h3>{PLAY_NAMES[kind]}</h3>
-              <p>{PLAY_NOTES[kind]}</p>
-              {shown && <a href={`#/${shown.game.id}`}>From {shown.game.name.replace(/, set \d+$/, "")}</a>}
-            </li>
-          ))}
-        </ul>
-      </Reveal>
     </main>
   );
 }
@@ -93,14 +78,15 @@ function moved(play: Play): number {
     }, 0);
 }
 
-/** Real plays from the examples, run one after another on a court you can lean with the mouse. */
+/** The five plays the app recognizes, each shown by a real example running on a court you can lean. */
 function Reel({ reel }: { reel: Shown[] }) {
   const [at, setAt] = useState(0);
   const [held, setHeld] = useState(false);
   const shown = reel.length > 0 ? reel[at % reel.length] : undefined;
+  const roles = shown ? shown.play.diagram.filter((p) => p.role) : [];
   return (
     <div
-      className="reel"
+      className={`reel${held ? " held" : ""}`}
       onPointerEnter={() => setHeld(true)}
       onPointerLeave={() => setHeld(false)}
       onFocus={() => setHeld(true)}
@@ -109,17 +95,28 @@ function Reel({ reel }: { reel: Shown[] }) {
       <Court3D paths={shown ? shown.play.diagram : []} onCycle={() => held || setAt((i) => i + 1)} />
       {shown && (
         <>
-          <div className="tabs" role="group" aria-label="Play shown">
+          <div className="tabs" role="group" aria-label="Kinds of play the app recognizes">
             {reel.map((s, i) => (
               <button key={s.play.id} aria-pressed={i === at % reel.length} onClick={() => setAt(i)}>
                 {PLAY_NAMES[s.play.play]}
+                {i === at % reel.length && <i key={at} />}
               </button>
             ))}
           </div>
-          <p className="caption" aria-live="polite">
-            A real {PLAY_NAMES[shown.play.play].toLowerCase()} from{" "}
-            <a href={`#/${shown.game.id}`}>{shown.game.name.replace(/, set \d+$/, "")}</a>
-          </p>
+          <div className="about" aria-live="polite" key={shown.play.id}>
+            <h2>{PLAY_NAMES[shown.play.play]}</h2>
+            <p>{PLAY_NOTES[shown.play.play]}</p>
+            <ul className="legend">
+              {roles.slice(0, 2).map((p, i) => (
+                <li key={i} className={`role-${i}`}>{p.role}</li>
+              ))}
+              <li className="mate">Teammates</li>
+              <li className="guard">Defenders</li>
+            </ul>
+            <a href={`#/${shown.game.id}`}>
+              Watch this one in {shown.game.name.replace(/, set \d+$/, "")}
+            </a>
+          </div>
         </>
       )}
     </div>

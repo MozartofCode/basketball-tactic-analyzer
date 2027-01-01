@@ -5,6 +5,7 @@ import threading
 import time
 from collections import defaultdict
 from collections.abc import Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -161,50 +162,54 @@ def analyze(
         (numbers, frames, [cv2.cvtColor(f, cv2.COLOR_BGR2RGB) for f in frames])
         for numbers, frames in read_batches(video, stride, batch)
     )
-    for numbers, frames, rgb in ahead(batches):
-        size = (frames[0].shape[1], frames[0].shape[0])
-        with timed("objects"):
-            found = objects(rgb)
-        with timed("court"):
-            landmarks = court(frames)
-        with timed("cuts"):
-            cuts = search.until(numbers[-1])
-        for number, frame, seen, (points, confidence) in zip(
-            numbers, rgb, found, landmarks, strict=True
-        ):
-            now, shot = number / fps, int(shot_ids(np.array([number]), cuts)[0])
-            if observations and shot != observations[-1].shot:
-                tracker, id_offset = new_tracker(), highest + 1
-            with timed("tracking"):
-                seen.players.data = {"has_ball": seen.has_ball}
-                players = tracker.update(seen.players)
+    pool = ThreadPoolExecutor(1)
+    try:
+        for numbers, frames, rgb in ahead(batches):
+            size = (frames[0].shape[1], frames[0].shape[0])
+            with timed("detectors"):  # both at once: each leaves the GPU idle part of the time
+                wait = pool.submit(court, frames)
+                found, landmarks = objects(rgb), wait.result()
+            with timed("cuts"):
+                cuts = search.until(numbers[-1])
+            for number, frame, seen, (points, confidence) in zip(
+                numbers, rgb, found, landmarks, strict=True
+            ):
+                now, shot = number / fps, int(shot_ids(np.array([number]), cuts)[0])
+                if observations and shot != observations[-1].shot:
+                    tracker, id_offset = new_tracker(), highest + 1
+                with timed("tracking"):
+                    seen.players.data = {"has_ball": seen.has_ball}
+                    players = tracker.update(seen.players)
+                    if len(players):
+                        players = players[players.tracker_id >= 0]
+                fit = fit_court(points, confidence)
+                raw_fits.append(fit)
+                ids = np.array([], dtype=int)
                 if len(players):
-                    players = players[players.tracker_id >= 0]
-            fit = fit_court(points, confidence)
-            raw_fits.append(fit)
-            ids = np.array([], dtype=int)
-            if len(players):
-                ids = players.tracker_id.astype(int) + id_offset
-                highest = max(highest, int(ids.max()))
-            has_ball = np.asarray(players.data.get("has_ball", np.zeros(len(ids))), dtype=bool)
-            observations.append(
-                Observation(
-                    number, now, shot, players.xyxy, ids, seen.ball,
-                    ball_handler(players.xyxy, has_ball, seen.ball),
+                    ids = players.tracker_id.astype(int) + id_offset
+                    highest = max(highest, int(ids.max()))
+                has_ball = np.asarray(players.data.get("has_ball", np.zeros(len(ids))), dtype=bool)
+                observations.append(
+                    Observation(
+                        number, now, shot, players.xyxy, ids, seen.ball,
+                        ball_handler(players.xyxy, has_ball, seen.ball),
+                    )
                 )
-            )
-            if fit is None:
-                continue
-            feet = project(fit.image_to_court, _feet(players.xyxy))
-            for box, track, inside in zip(players.xyxy, ids, on_court(feet), strict=True):
-                if inside and now - last_crop.get(track, -1e9) >= CROP_INTERVAL:
-                    crop = jersey_crop(frame, box)
-                    if crop is not None:
-                        crops.append(crop)
-                        crop_ids.append(int(track))
-                        last_crop[track] = now
-        if progress:
-            progress(min(1.0, numbers[-1] / max(count, 1)))
+                if fit is None:
+                    continue
+                feet = project(fit.image_to_court, _feet(players.xyxy))
+                for box, track, inside in zip(players.xyxy, ids, on_court(feet), strict=True):
+                    if inside and now - last_crop.get(track, -1e9) >= CROP_INTERVAL:
+                        crop = jersey_crop(frame, box)
+                        if crop is not None:
+                            crops.append(crop)
+                            crop_ids.append(int(track))
+                            last_crop[track] = now
+            if progress:
+                progress(min(1.0, numbers[-1] / max(count, 1)))
+    finally:
+        search.close()
+        pool.shutdown(cancel_futures=True)
 
     shots = join_false_cuts(np.array([o.shot for o in observations]), raw_fits, size)
     for seen, shot in zip(observations, shots, strict=True):
