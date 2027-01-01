@@ -20,6 +20,8 @@ from tactics.perception.pipeline import video_info
 REPO = "GabrieleGiudici/BARD"
 BROADCAST = Path("data/broadcast")
 PER_TEAM = 5
+# Teams the app found no plays of their own for in their first videos get more, so no page is empty.
+MORE = {"lal": 4, "uta": 8, "was": 8}
 NAMES = {
     "atl": "Hawks", "bkn": "Nets", "bos": "Celtics", "cha": "Hornets", "chi": "Bulls",
     "cle": "Cavaliers", "dal": "Mavericks", "den": "Nuggets", "det": "Pistons", "gsw": "Warriors",
@@ -44,6 +46,10 @@ def plan(folders: list[str], tested: set[str]) -> list[tuple[str, int]]:
                                            -len(parts[f]), f))  # fmt: skip
         parts[best].append(parts[best][-1] + 1)
         count.update(teams[best])
+    for team, videos in MORE.items():
+        for _ in range(videos):
+            best = min((f for f in folders if team in teams[f]), key=lambda f: (len(parts[f]), f))
+            parts[best].append(parts[best][-1] + 1)
     return [(f, part) for f in folders for part in parts[f]]
 
 
@@ -61,9 +67,10 @@ def sides(game: dict, first: str | None) -> dict:
 
 
 def clips_for(numbers: list[int], part: int) -> list[int]:
-    """Four clips spread over the first part of the game, different for every part."""
+    """Four clips spread over a stretch of the game, different for every part."""
+    stretch, shift = divmod(part, 4)  # parts 0 to 3 share the first 180 clips, 4 to 7 the next
     return [min((n for n in numbers if n >= start), default=numbers[-1])
-            for start in range(20 + 10 * part, 180, 40)]  # fmt: skip
+            for start in range(20 + 180 * stretch + 10 * shift, 180 * (stretch + 1), 40)]  # fmt: skip
 
 
 def main():
@@ -76,7 +83,7 @@ def main():
     tested_titles = set(json.loads(Path("docs/ai_labels.json").read_text())["first"])
     tested = {f for f in available if title(Path(f)) in tested_titles}
     known = {g["name"]: g for g in store.games() if g["example"]}
-    first = json.loads(Path("docs/example_teams.json").read_text())
+    shirts = json.loads(Path("docs/example_teams.json").read_text())
     wanted = plan(sorted(available), tested)
     for number, (folder, part) in enumerate(wanted, 1):
         away, _, home = folder.split("-")[:3]
@@ -86,7 +93,7 @@ def main():
         )
         if name in known:
             game = known[name] | {"away": away, "home": home}
-            store.update(game["id"], away=away, home=home, **sides(game, first.get(name)))
+            store.update(game["id"], away=away, home=home, **sides(game, shirts.get(name)))
             continue
         game = store.new_id()
         target = store.folder(game) / "source.mp4"
