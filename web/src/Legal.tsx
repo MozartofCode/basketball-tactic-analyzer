@@ -27,7 +27,8 @@ export function Privacy() {
   return (
     <Page title="Privacy">
       <p className="lead">
-        Hoop Lens has no accounts, no ads and no tracking. It does not ask for your name or email.
+        Hoop Lens has no accounts, no ads and no tracking. It does not ask for your email, and asks
+        for a first name only when you open a playbook a coach shared with you.
       </p>
       <h2>Videos You Add</h2>
       <ul>
@@ -42,12 +43,19 @@ export function Privacy() {
           moved, the play, and the names you gave the video and the team. It never includes the
           video, and it stays after the video is deleted.
         </li>
+        <li>
+          If you share a team playbook from the coach report, the plays you starred get one link:
+          their drawings and your notes, never the video. It stays after the video is deleted.
+          Players who open it type a first name, and that name and their replies are shown only to
+          whoever has your private coach link.
+        </li>
         <li>Your videos are not used to train anything and are not shared with anyone.</li>
       </ul>
       <h2>What Your Browser Keeps</h2>
       <p>
         No cookies. The team you last looked at is remembered in this browser tab only, and is
-        forgotten when you close it.
+        forgotten when you close it. If you open a team playbook, the first name you type and the
+        plays you marked as understood are remembered in your browser, so you are asked only once.
       </p>
       <h2>Other Services</h2>
       <ul>

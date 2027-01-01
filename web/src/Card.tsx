@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { clock, getCard, PLAY_NAMES, type Card, type Path } from "./api";
 import { heading, place } from "./Diagram";
 
@@ -172,6 +172,56 @@ function save(blob: Blob, name: string) {
   setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
 }
 
+/** Keeps a card's drawing moving on a canvas. A recording restarts it and forces the motion. */
+function useDrawing(
+  card: Card | null,
+  canvas: RefObject<HTMLCanvasElement | null>,
+  began: RefObject<number>,
+  moving?: RefObject<boolean>,
+) {
+  useEffect(() => {
+    if (!card) return;
+    const total = INTRO + seconds(card) + OUTRO;
+    let frame = 0;
+    let live = true;
+    const ctx = canvas.current!.getContext("2d")!;
+    const step = (now: number) => {
+      if (!live) return;
+      const elapsed = still() && !moving?.current ? total : ((now - began.current) / 1000) % total;
+      draw(ctx, card, Math.min(Math.max(elapsed - INTRO, 0), seconds(card)));
+      frame = requestAnimationFrame(step);
+    };
+    // The card is drawn with the page's fonts, so wait for them.
+    Promise.all([`850 136px ${TITLE}`, `600 28px ${BODY}`].map((f) => document.fonts.load(f)))
+      .catch(() => {})
+      .then(() => {
+        began.current = performance.now();
+        frame = requestAnimationFrame(step);
+      });
+    return () => {
+      live = false;
+      cancelAnimationFrame(frame);
+    };
+  }, [card]);
+}
+
+/** A card's animated drawing by itself, for pages that show one play after another. */
+export function Drawing({ card }: { card: Card }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const began = useRef(0);
+  useDrawing(card, canvas, began);
+  const name = PLAY_NAMES[card.play] ?? card.play;
+  return (
+    <canvas
+      ref={canvas}
+      width={SIZE}
+      height={SIZE}
+      role="img"
+      aria-label={`Animated drawing of a ${name.toLowerCase()} by ${card.team_name}, seen from above`}
+    />
+  );
+}
+
 /** A play as a page of its own: the drawing in motion, with no footage, made to be passed on. */
 export function CardPage({ id }: { id: string }) {
   const [card, setCard] = useState<Card | null>(null);
@@ -189,30 +239,11 @@ export function CardPage({ id }: { id: string }) {
   const name = card ? (PLAY_NAMES[card.play] ?? card.play) : "";
   const total = card ? INTRO + seconds(card) + OUTRO : 0;
 
+  useDrawing(card, canvas, began, moving);
   useEffect(() => {
     if (!card) return;
     document.title = `${name}: ${card.team_name} | Hoop Lens`;
-    let frame = 0;
-    let live = true;
-    const ctx = canvas.current!.getContext("2d")!;
-    const step = (now: number) => {
-      if (!live) return;
-      const elapsed = still() && !moving.current ? total : ((now - began.current) / 1000) % total;
-      draw(ctx, card, Math.min(Math.max(elapsed - INTRO, 0), seconds(card)));
-      frame = requestAnimationFrame(step);
-    };
-    // The card is drawn with the page's fonts, so wait for them.
-    Promise.all([`850 136px ${TITLE}`, `600 28px ${BODY}`].map((f) => document.fonts.load(f)))
-      .catch(() => {})
-      .then(() => {
-        began.current = performance.now();
-        frame = requestAnimationFrame(step);
-      });
-    return () => {
-      live = false;
-      cancelAnimationFrame(frame);
-      document.title = "Hoop Lens";
-    };
+    return () => void (document.title = "Hoop Lens");
   }, [card]);
 
   if (!card) {

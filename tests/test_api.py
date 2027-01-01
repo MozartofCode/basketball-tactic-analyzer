@@ -61,11 +61,21 @@ def test_upload_to_clip(client, video, monkeypatch):  # noqa: F811
     renamed = client.patch(f"/api/games/{game['id']}", json={"team_a": " Celtics "}).json()
     assert (renamed["team_a"], renamed["team_b"]) == ("Celtics", "Team 2")
     tagged = client.patch(f"/api/plays/{play['id']}", json={"outcome": "made3", "starred": True})
-    assert (tagged.json()["outcome"], tagged.json()["starred"], tagged.json()["note"]) == ("made3", 1, "")
+    assert (tagged.json()["outcome"], tagged.json()["starred"], tagged.json()["note"]) == (
+        "made3",
+        1,
+        "",
+    )
     assert client.patch(f"/api/plays/{play['id']}", json={"outcome": "dunk"}).status_code == 422
-    twice = client.get(f"/api/games/{game['id']}/reel", params={"plays": f"{play['id']},{play['id']}"})
+    twice = client.get(
+        f"/api/games/{game['id']}/reel", params={"plays": f"{play['id']},{play['id']}"}
+    )
     assert twice.status_code == 200 and twice.content[4:8] == b"ftyp"
     assert client.get(f"/api/games/{game['id']}/reel", params={"plays": "0"}).status_code == 404
+    book = client.post(f"/api/games/{game['id']}/playbook").json()
+    assert client.get(f"/api/games/{game['id']}/playbook").json() == book
+    client.patch(f"/api/plays/{play['id']}", json={"note": "Watch the weak side"})
+    assert client.post(f"/api/games/{game['id']}/playbook").json() == book  # the same link, updated
     card = client.post(f"/api/plays/{play['id']}/share").json()["id"]
     assert client.post(f"/api/plays/{play['id']}/share").json()["id"] == card
     assert client.delete(f"/api/games/{game['id']}").status_code == 204
@@ -76,6 +86,35 @@ def test_upload_to_clip(client, video, monkeypatch):  # noqa: F811
     assert kept["team_name"] == ("Celtics", "Team 2")[play["team"]]
     assert kept["diagram"] == play["diagram"] and "from" in kept["diagram"][0]
     assert client.post(f"/api/plays/{play['id'] + 99}/share").status_code == 404
+
+    # the playbook outlives the video too; players reply and only the coach's key shows the replies
+    path = f"/api/playbooks/{book['id']}"
+    seen = client.get(path).json()
+    (page,) = seen["pages"]
+    assert (seen["title"], page["note"], page["diagram"]) == (
+        "Lakers at Celtics", "Watch the weak side", play["diagram"],
+    )  # fmt: skip
+    assert "replies" not in seen and "key" not in seen
+    sent = [
+        {"name": " Ana ", "kind": "open"},
+        {"name": "ana", "kind": "open"},  # opening twice counts once
+        {"name": "Ana", "kind": "got_it", "page": page["id"]},
+        {"name": "Ben", "kind": "question", "page": page["id"], "text": "Who tags the roller?"},
+    ]
+    assert [client.post(f"{path}/replies", json=r).status_code for r in sent] == [201] * 4
+    bad = [
+        {"name": "Ana", "kind": "got_it"},
+        {"name": "Ana", "kind": "got_it", "page": page["id"] + 99},
+        {"name": "Ana", "kind": "question", "page": page["id"], "text": " "},
+        {"name": " ", "kind": "open"},
+    ]
+    assert [client.post(f"{path}/replies", json=r).status_code for r in bad] == [400, 409, 400, 400]
+    replies = client.get(path, params={"key": book["key"]}).json()["replies"]
+    assert [(r["name"], r["kind"], r["text"]) for r in replies] == [
+        ("Ana", "open", ""), ("Ana", "got_it", ""), ("Ben", "question", "Who tags the roller?"),
+    ]  # fmt: skip
+    assert client.get(path, params={"key": "wrong"}).status_code == 403
+    assert client.get("/api/playbooks/nothing").status_code == 404
     assert client.get("/api/cards/nothing").status_code == 404
 
 

@@ -10,6 +10,7 @@ import { Report } from "./Report";
 import { Credits, Footer, Privacy, Terms } from "./Legal";
 import { LabelPage } from "./LabelPage";
 import { Nav } from "./Nav";
+import { PlaybookPage } from "./Playbook";
 import { Teams } from "./Teams";
 import { Training } from "./Training";
 import { Analyze } from "./Videos";
@@ -18,12 +19,14 @@ import "./style.css";
 const current = () => location.hash.replace(/^#\/?/, "");
 /** A shared play has a real address, /play/..., so a pasted link can show a preview. */
 const card = location.pathname.match(/^\/play\/([\w-]+)\/?$/)?.[1];
+/** So does a team playbook, /playbook/..., which players open from a link. */
+const book = location.pathname.match(/^\/playbook\/([\w-]+)\/?$/)?.[1];
 
 function App() {
   const [id, setId] = useState(current);
   useEffect(() => {
     const change = () => {
-      if (card) return location.replace(`/${location.hash}`); // the other pages live at /
+      if (card || book) return location.replace(`/${location.hash}`); // the other pages live at /
       setId(current());
       scrollTo(0, 0);
     };
@@ -32,8 +35,8 @@ function App() {
   }, []);
   return (
     <>
-      <Nav id={card ? null : id} />
-      {card ? <CardPage id={card} /> : <Page key={id.startsWith("teams") ? "teams" : id} id={id} />}
+      <Nav id={card || book ? null : id} />
+      {card ? <CardPage id={card} /> : book ? <PlaybookPage id={book} /> : <Page key={id.startsWith("teams") ? "teams" : id} id={id} />}
       <Footer />
     </>
   );
