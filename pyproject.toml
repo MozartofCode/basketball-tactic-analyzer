@@ -37,8 +37,12 @@ packages = ["src/tactics"]
 build = "cd web && npm ci && VITE_ONLINE=1 npm run build"
 
 [tool.uv]
-# Linux gets the OpenCV that works without a screen, also where other packages ask for the usual one.
-override-dependencies = ["opencv-python>=5.1.0.95; sys_platform != 'linux'"]
+override-dependencies = [
+    # Linux gets the OpenCV that works without a screen, also where other packages ask for the other.
+    "opencv-python>=5.1.0.95; sys_platform != 'linux'",
+    # A compiler for graphics cards, over a gigabyte, that nothing here uses.
+    "triton; sys_platform == 'never'",
+]
 
 [[tool.uv.index]]
 name = "pytorch-cpu"

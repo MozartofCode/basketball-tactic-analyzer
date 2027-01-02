@@ -9,7 +9,10 @@ resolution-markers = [
 ]
 
 [manifest]
-overrides = [{ name = "opencv-python", marker = "sys_platform != 'linux'", specifier = ">=5.1.0.95" }]
+overrides = [
+    { name = "opencv-python", marker = "sys_platform != 'linux'", specifier = ">=5.1.0.95" },
+    { name = "triton", marker = "sys_platform == 'never'" },
+]
 
 [[package]]
 name = "accelerate"
@@ -1621,6 +1624,7 @@ dependencies = [
     { name = "networkx" },
     { name = "setuptools" },
     { name = "sympy" },
+    { name = "triton", marker = "sys_platform == 'never'" },
     { name = "typing-extensions" },
 ]
 wheels = [
@@ -1658,7 +1662,7 @@ dependencies = [
     { name = "scipy" },
     { name = "torch", version = "2.16.0", source = { registry = "https://pypi.org/simple" }, marker = "sys_platform != 'linux'" },
     { name = "torch", version = "2.16.0+cpu", source = { registry = "https://download.pytorch.org/whl/cpu" }, marker = "sys_platform == 'linux'" },
-    { name = "triton", marker = "platform_machine == 'x86_64' and sys_platform == 'linux'" },
+    { name = "triton", marker = "sys_platform == 'never'" },
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/5b/c8/44ab82426dad3a416e35965b9424d053d7719eb0edf72a2797805db2944e/torch_hungarian-0.4.0.tar.gz", hash = "sha256:bd4c6476cd3d3a371dfeef979ec3c7ea0a3c320b1c5cb78b4a3d2de6ed605518", size = 83622, upload-time = "2026-12-10T00:02:17.345Z" }
 wheels = [
@@ -1781,9 +1785,6 @@ wheels = [
 name = "triton"
 version = "3.9.0"
 source = { registry = "https://pypi.org/simple" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/3f/c9/af85b25e0d98bd921a7646ad1db1c8746250ee04b8f1595982d29b6283cf/triton-3.9.0-cp312-abi3-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:5e52ab4e2f1d64f0ac494c9aa723697b793f81a91c4cae4c36608ca0bc4267bf", size = 285674620, upload-time = "2026-10-27T18:28:11.992Z" },
-]
 
 [[package]]
 name = "truststore"
