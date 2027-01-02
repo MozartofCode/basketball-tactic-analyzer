@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { clipUrl, clock, getGame, PLAY_NAMES, tagPlay, type Game, type Play, type Tags } from "./api";
+import { clipUrl, clock, getGame, ONLINE, PLAY_NAMES, tagPlay, type Game, type Play, type Tags } from "./api";
 import { Court, Diagram, place } from "./Diagram";
 import { Player } from "./Player";
 
@@ -70,10 +70,14 @@ export function Report({ id }: { id: string }) {
     starts.push({ play, at });
   }
 
+  // The public website's example videos are the same for everyone, so notes on them aren't saved.
+  const unsaved = ONLINE && !!(game.example || game.test);
+
   function tag(play: Play, tags: Tags) {
     const swap = (next: Play) => setGame((g) => g && { ...g, plays: g.plays!.map((p) => (p.id === next.id ? next : p)) });
     const before = play;
     swap({ ...play, ...tags });
+    if (unsaved) return;
     tagPlay(play, tags).then(
       () => setError(""),
       (e: Error) => {
@@ -172,6 +176,7 @@ export function Report({ id }: { id: string }) {
               </div>
             )}
             {shown.length === 0 && <p className="note">No plays match.</p>}
+            {unsaved && <p className="note no-print">Notes on example videos stay until you leave this page. Download the report to keep them.</p>}
             {shown.length > 0 && (
               <div className="scroll">
                 <table className="tags">

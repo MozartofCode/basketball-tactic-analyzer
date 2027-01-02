@@ -3,6 +3,7 @@ import "@fontsource-variable/sofia-sans-extra-condensed";
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Accuracy } from "./Accuracy";
+import { ONLINE } from "./api";
 import { Ask } from "./Ask";
 import { CardPage } from "./Card";
 import { Defense } from "./Defense";
@@ -53,6 +54,7 @@ function Page({ id }: { id: string }) {
   if (id === "terms") return <Terms />;
   if (id === "credits") return <Credits />;
   if (id === "accuracy") return <Accuracy />;
+  if (ONLINE && (id === "training" || id.startsWith("label/"))) return <NotFound />; // for the owner only
   if (id === "training") return <Training />;
   if (id.startsWith("report/")) return <Report id={id.slice("report/".length)} />;
   if (id.startsWith("label/")) return <LabelPage id={id.slice("label/".length)} />;

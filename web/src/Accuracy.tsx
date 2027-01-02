@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { clock, deleteGame, getAccuracy, PLAY_NAMES, type Game, type Result } from "./api";
+import { clock, deleteGame, getAccuracy, ONLINE, PLAY_NAMES, type Game, type Result } from "./api";
 import { Upload } from "./Videos";
 
 const percent = (share: number | null) => (share === null ? "n/a" : `${Math.round(share * 100)}%`);
@@ -36,6 +36,9 @@ export function Accuracy() {
     refresh();
   }
 
+  if (data?.result && ONLINE) {
+    return <main className="home"><h1>How Often Is It Right?</h1><Report result={data.result} /></main>;
+  }
   if (!data) return <main className="home">{error && <p className="error" role="alert">{error}</p>}</main>;
   const { result } = data;
   // Names sort steadily, so the list does not move around as videos are finished.

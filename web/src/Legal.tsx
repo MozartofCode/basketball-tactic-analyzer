@@ -1,7 +1,8 @@
 import { useEffect, type ReactNode } from "react";
+import { ONLINE } from "./api";
 
 const REPO = "https://github.com/MozartofCode/hoop-lens";
-const UPDATED = "January 1, 2027";
+const UPDATED = "January 2, 2027";
 
 function Page({ title, children }: { title: string; children: ReactNode }) {
   useEffect(() => {
@@ -31,18 +32,40 @@ export function Privacy() {
       </p>
       <h2>Videos You Add</h2>
       <ul>
-        <li>A video you add is sent to the computer that runs the app, so it can be analyzed there.</li>
-        <li>
-          The video and the clips cut from it are deleted automatically 24 hours after you add it,
-          while the app is running. Videos you add on the Accuracy page to test the app are the
-          exception: they are kept until you delete them there.
-        </li>
-        <li>
-          A video's page has a long, random link, and the list under Your Videos is kept in your own
-          browser, not on the server. But the plays found in your video are counted in Ask the Game
-          and Coverages, and each play shown there links to its video. So anyone who can use this
-          copy of the app can find and watch your clips until they are deleted.
-        </li>
+        {ONLINE ? (
+          <>
+            <li>
+              A video you add is sent to Vercel, the company that hosts this website, and analyzed
+              there. The video itself is deleted as soon as the analysis is finished.
+            </li>
+            <li>
+              The clips cut from it can be opened for 24 hours. After that they can't be opened by
+              anyone, and their files are deleted the next time somebody adds a video. A video whose
+              analysis was never finished is deleted the same way.
+            </li>
+            <li>
+              A video's page has a long, random link, and the list under Your Videos is kept in your
+              own browser, not on the server. Your plays are not shown anywhere else on this
+              website. Anyone you give the link to can watch the clips, rename the teams, change
+              the notes or delete them.
+            </li>
+          </>
+        ) : (
+          <>
+            <li>A video you add is sent to the computer that runs the app, so it can be analyzed there.</li>
+            <li>
+              The video and the clips cut from it are deleted automatically 24 hours after you add it,
+              while the app is running. Videos you add on the Accuracy page to test the app are the
+              exception: they are kept until you delete them there.
+            </li>
+            <li>
+              A video's page has a long, random link, and the list under Your Videos is kept in your own
+              browser, not on the server. But the plays found in your video are counted in Ask the Game
+              and Coverages, and each play shown there links to its video. So anyone who can use this
+              copy of the app can find and watch your clips until they are deleted.
+            </li>
+          </>
+        )}
         <li>
           If you press Share on a play, a drawing of it gets a link of its own: where the players
           moved, the play, and the names you gave the video and the team. It never includes the
@@ -93,12 +116,14 @@ export function Terms() {
         <li>Don't add anything unlawful, or anything that shows people who would not expect to be filmed.</li>
         <li>
           You keep every right you have in your videos. The app only analyzes them and shows the
-          result: on the video's own page, and as plays counted and linked in Ask the Game and
-          Coverages, where other people using this copy of the app can see them.
+          result{ONLINE
+            ? " on the video's own page."
+            : ": on the video's own page, and as plays counted and linked in Ask the Game and Coverages, where other people using this copy of the app can see them."}
         </li>
         <li>
-          Videos are deleted after 24 hours, so keep your own copy. Videos added on the Accuracy
-          page to test the app stay until they are deleted there.
+          {ONLINE
+            ? "Videos aren't kept, so keep your own copy."
+            : "Videos are deleted after 24 hours, so keep your own copy. Videos added on the Accuracy page to test the app stay until they are deleted there."}
         </li>
       </ul>
       <h2>Fair Use of the Service</h2>

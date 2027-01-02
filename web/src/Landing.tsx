@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { clipUrl, PLAY_NAMES, PLAY_NOTES, type Game, type Play } from "./api";
+import { clipUrl, ONLINE, PLAY_NAMES, PLAY_NOTES, type Game, type Play } from "./api";
 import { Count, order, Reveal } from "./motion";
 import { Badge } from "./Badge";
 import { BY_CODE, TEAMS, useExamples } from "./nba";
@@ -58,7 +58,7 @@ export function Landing() {
         <ol className="steps">
           <li style={order(0)}>
             <h3>Upload a Clip</h3>
-            <p>Sideline-camera footage, up to 15 minutes.</p>
+            <p>Sideline-camera footage, up to {ONLINE ? "60 seconds" : "15 minutes"}.</p>
           </li>
           <li style={order(1)}>
             <h3>Players Get Tracked</h3>

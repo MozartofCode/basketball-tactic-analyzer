@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  ApiError, changeGame, clock, deleteGame, forgetVideo, getGame, myVideos, rememberVideo, uploadVideo,
+  ApiError, changeGame, clock, deleteGame, forgetVideo, getGame, MAX_BYTES, MAX_SECONDS, myVideos, ONLINE,
+  rememberVideo, uploadVideo,
   type Game,
 } from "./api";
 import { Jersey } from "./Jersey";
@@ -13,6 +14,12 @@ export function Analyze() {
   return (
     <main className="home analyze">
       <h1>Analyze a Video</h1>
+      {ONLINE && (
+        <p>
+          Up to 60 seconds of game film from the main sideline camera. This website runs on a small
+          free computer, so a 40-second video takes about 15 minutes.
+        </p>
+      )}
       <Upload
         onDone={(game) => {
           rememberVideo(game.id);
@@ -43,7 +50,7 @@ function Mine() {
   const busy = games?.some((g) => g.status === "queued" || g.status === "running");
   useEffect(() => void refresh(), [refresh]);
   useEffect(() => {
-    if (!busy) return;
+    if (!busy || ONLINE) return; // online a video only moves on while its own page is open
     const timer = setInterval(refresh, 2000);
     return () => clearInterval(timer);
   }, [busy, refresh]);
@@ -64,7 +71,10 @@ function Mine() {
     <section className="mine">
       <h2>Your Videos</h2>
       <p className="note">
-        Kept for 24 hours. Name the two teams so Ask the Game and Coverages can count their plays.
+        Kept for 24 hours.{" "}
+        {ONLINE
+          ? "Open a video that isn't finished to carry on with it."
+          : "Name the two teams so Ask the Game and Coverages can count their plays."}{" "}
         This list lives in this browser only: to open a video somewhere else, or in a private
         window, copy its link.
       </p>
@@ -93,7 +103,7 @@ function Mine() {
 }
 
 const state = (game: Game) =>
-  game.status === "queued" ? "Waiting to be analyzed"
+  game.status === "queued" ? (ONLINE ? "Not finished yet" : "Waiting to be analyzed")
   : game.status === "running" ? `Analyzing, ${Math.round(game.progress * 100)}%`
   : game.status === "failed" ? "Couldn't be analyzed"
   : `${game.plays?.length === 1 ? "1 play" : `${game.plays?.length ?? 0} plays`}, ${clock(game.seconds)}`;
@@ -126,8 +136,8 @@ function TeamName({ game, side, onError }: { game: Game; side: 0 | 1; onError: (
   );
 }
 
-const MAX_MINUTES = 15;
-const MAX_BYTES = 3 * 1024 ** 3;
+const LONGEST = ONLINE ? "60 seconds" : "15 minutes";
+const BIGGEST = ONLINE ? "150 MB" : "3 GB";
 const TYPES = /\.(mp4|mov|m4v|mkv|webm)$/i;
 
 /** How long a video file is, in seconds; 0 when the browser can't tell, and the server checks instead. */
@@ -166,11 +176,11 @@ export function Upload({ test = false, onDone }: { test?: boolean; onDone: (game
     setError("");
     // Checked here as well as on the server, which can only refuse a big file by hanging up.
     if (!TYPES.test(file.name)) return setError("Choose an MP4, MOV, M4V, MKV or WebM video.");
-    if (file.size > MAX_BYTES) return setError("This file is over 3 GB. Trim it and try again.");
+    if (file.size > MAX_BYTES) return setError(`This file is over ${BIGGEST}. Trim it and try again.`);
     busy.current = true;
     try {
-      if ((await length(file)) > MAX_MINUTES * 60) {
-        setError(`This video is longer than ${MAX_MINUTES} minutes. Trim it and try again.`);
+      if ((await length(file)) > MAX_SECONDS + (ONLINE ? 1 : 0)) {
+        setError(`This video is longer than ${LONGEST}. Trim it and try again.`);
         return;
       }
       setShare(0);

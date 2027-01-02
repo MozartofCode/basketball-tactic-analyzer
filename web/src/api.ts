@@ -118,7 +118,17 @@ export type Game = {
   label_count?: number;
 };
 
-const OFFLINE = "The app's server isn't responding. Check that it is still running in the terminal.";
+/**
+ * The public website, built with VITE_ONLINE=1. Everyone sees the same example videos there, so they
+ * can't be changed, and a visitor's own video is analyzed in rounds while its page is open.
+ */
+export const ONLINE = import.meta.env.VITE_ONLINE === "1";
+export const MAX_SECONDS = ONLINE ? 60 : 15 * 60;
+export const MAX_BYTES = ONLINE ? 150_000_000 : 3 * 1024 ** 3;
+
+const OFFLINE = ONLINE
+  ? "The website isn't responding. Check your connection and try again."
+  : "The app's server isn't responding. Check that it is still running in the terminal.";
 
 /** A refusal from the server, with its status so a page can tell "gone" from "try again". */
 export class ApiError extends Error {
@@ -131,7 +141,8 @@ async function call<T>(path: string, options?: RequestInit): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`/api${path}`, options);
-  } catch {
+  } catch (e) {
+    if ((e as Error).name === "AbortError") throw e;
     throw new Error(OFFLINE);
   }
   if (!response.ok) throw new ApiError(problem(await response.text(), response.status), response.status);
@@ -179,8 +190,79 @@ export const changeGame = (id: string, changes: Partial<Game>) =>
     body: JSON.stringify(changes),
   });
 
+const wait = (seconds: number) => new Promise((done) => setTimeout(done, seconds * 1000));
+
+/** The public website only accepts small requests, so a video goes there in parts. */
+function uploadInParts(file: File, onProgress: (share: number) => void) {
+  const stop = new AbortController();
+  const signal = stop.signal;
+  async function send(): Promise<Game> {
+    const { id, part_bytes } = await call<{ id: string; part_bytes: number }>("/uploads", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: file.name, size: file.size }),
+      signal,
+    });
+    for (let n = 0; n * part_bytes < file.size; n++) {
+      const body = file.slice(n * part_bytes, (n + 1) * part_bytes);
+      for (let attempt = 1; ; attempt++) {
+        try {
+          await call<void>(`/uploads/${id}/${n}`, {
+            method: "PUT", headers: { "Content-Type": "application/octet-stream" }, body, signal,
+          });
+          break;
+        } catch (e) {
+          if (signal.aborted || attempt === 3 || (e instanceof ApiError && e.status < 500)) throw e;
+          await wait(attempt);
+        }
+      }
+      onProgress(Math.min(1, ((n + 1) * part_bytes) / file.size));
+    }
+    return getGame(id);
+  }
+  const done = send().catch((e: Error) => {
+    throw signal.aborted ? new DOMException("Cancelled", "AbortError") : e;
+  });
+  return { done, cancel: () => stop.abort() };
+}
+
+/**
+ * Keep the public website working on a video until it is finished, one round after another. The
+ * rounds are saved there, so closing the page loses at most the round that is running.
+ */
+export async function analyzeOnline(id: string, onProgress: (share: number) => void, signal: AbortSignal) {
+  for (let trouble = 0; !signal.aborted; ) {
+    let last = "stopped";
+    try {
+      const response = await fetch(`/api/uploads/${id}/work`, { method: "POST", signal });
+      if (response.ok && response.body) {
+        const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+        for (let text = ""; ; ) {
+          const { value, done } = await reader.read();
+          const lines = (text + (value ?? "")).split("\n");
+          text = lines.pop()!;
+          for (const line of lines) {
+            const report: { status: string; progress?: number | null } = JSON.parse(line);
+            last = report.status;
+            if (report.progress != null) onProgress(report.progress);
+          }
+          if (done) break;
+        }
+      }
+    } catch {
+      if (signal.aborted) return;
+    }
+    if (last === "done" || last === "failed" || last === "gone") return;
+    if (last === "more") trouble = 0;
+    else if (last === "waiting") await wait(10);
+    else if (++trouble === 4) throw new Error("The analysis keeps stopping. Reload this page to try again.");
+    else await wait(5 * trouble);
+  }
+}
+
 /** fetch cannot report upload progress, so this uses XMLHttpRequest. */
 export function uploadVideo(file: File, test: boolean, onProgress: (share: number) => void) {
+  if (ONLINE) return uploadInParts(file, onProgress);
   const request = new XMLHttpRequest();
   const done = new Promise<Game>((resolve, reject) => {
     request.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ApiError, clipUrl, clock, forgetVideo, getGame, PLAY_NAMES, sharePlay, type Game, type Play } from "./api";
+import { analyzeOnline, ApiError, clipUrl, clock, forgetVideo, getGame, ONLINE, PLAY_NAMES, sharePlay, type Game, type Play } from "./api";
 import { readName } from "./Clips";
 import { Diagram } from "./Diagram";
 import { NotFound } from "./NotFound";
@@ -30,12 +30,31 @@ export function GamePage({ id }: { id: string }) {
         },
       );
     load();
+    if (ONLINE) return () => void (current = false); // the page runs the analysis itself, below
     const timer = setInterval(load, 1000);
     return () => {
       current = false;
       clearInterval(timer);
     };
   }, [id, waiting]);
+
+  const unfinished = ONLINE && !!game && waiting;
+  useEffect(() => {
+    if (!unfinished) return;
+    const stop = new AbortController();
+    const show = (progress: number) => setGame((g) => g && { ...g, status: "running", progress });
+    analyzeOnline(id, show, stop.signal)
+      .then(() => getGame(id))
+      .then(
+        (g) => !stop.signal.aborted && setGame(g),
+        (e: Error) => {
+          if (stop.signal.aborted) return;
+          if (e instanceof ApiError && e.status === 404) setGone(true);
+          else setError(e.message);
+        },
+      );
+    return () => stop.abort();
+  }, [id, unfinished]);
 
   useEffect(() => {
     document.title = game ? `${game.name} | Hoop Lens` : "Hoop Lens";
@@ -104,6 +123,9 @@ function Loading({ game, error }: { game: Game; error: string }) {
       </div>
       <p className="step" key={step} aria-hidden="true">{STEPS[step]}</p>
       <h1>{game.name}</h1>
+      {ONLINE && !error && (
+        <p className="note">This takes about 15 minutes for a 40-second video. Keep this page open.</p>
+      )}
       {error && <p className="error" role="alert">{error}</p>}
     </main>
   );

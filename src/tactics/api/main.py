@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
@@ -20,6 +20,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from tactics.api import ask, worker
 from tactics.api.db import Store
+from tactics.api.online import PART_BYTES, Refused, Uploads
 from tactics.perception.pipeline import VideoError, video_info
 from tactics.plays.accuracy import MIN_GAMES, review, rows, summary
 from tactics.plays.defense import read as read_defense
@@ -52,7 +53,19 @@ class Label(BaseModel):
     unsure: bool = False
 
 
-def create_app(home: Path = Path("data/games"), start_worker: bool = True) -> FastAPI:
+class NewVideo(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    size: int = Field(gt=0)
+
+
+def create_app(
+    home: Path = Path("data/games"), start_worker: bool = True, online: bool = False,
+    uploads: Uploads | None = None,
+) -> FastAPI:  # fmt: skip
+    """`online` is the public copy: everyone sees the same videos, so nobody may change them.
+
+    Its visitors' own videos are in `uploads`, which is None while no file store is connected.
+    """
     store = Store(home)
 
     @contextlib.asynccontextmanager
@@ -65,13 +78,21 @@ def create_app(home: Path = Path("data/games"), start_worker: bool = True) -> Fa
                 await watcher
 
     app = FastAPI(title="Hoop Lens", lifespan=lifespan)
-    # The app has no login, so only answer requests addressed to this computer.
-    app.add_middleware(
-        TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"]
-    )
+    if not online:  # The app has no login, so only answer requests addressed to this computer.
+        app.add_middleware(
+            TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"]
+        )
+
+    @app.exception_handler(Refused)
+    async def refused(_request, error: Refused):
+        return JSONResponse({"detail": str(error)}, error.status)
+
+    def changeable() -> None:
+        if online:
+            raise HTTPException(403, "This can't be changed on the public website.")
 
     def find(game: str) -> dict:
-        found = store.game(game)
+        found = store.game(game) or (uploads.read(game) if uploads else None)
         if found is None:
             raise HTTPException(404, "This video no longer exists.")
         if found["test"] and not found["labeled"]:
@@ -89,6 +110,8 @@ def create_app(home: Path = Path("data/games"), start_worker: bool = True) -> Fa
         Plays are numbered 1, 2, 3, so a play is only reached through its video's long random id.
         """
         found, video = store.play(play), store.game(game)
+        if uploads and video is None and (video := uploads.read(game)):
+            found = next((p for p in video["plays"] if p["id"] == play), None)
         if not found or not video or found["game"] != game or (video["test"] and not video["labeled"]):
             raise HTTPException(404, "This play no longer exists.")
         return found
@@ -117,6 +140,7 @@ def create_app(home: Path = Path("data/games"), start_worker: bool = True) -> Fa
 
     @app.post("/api/games", status_code=201)
     async def upload(request: Request, name: str, test: bool = False):
+        changeable()  # the public website takes a video in parts, below
         # Other websites cannot send this content type here without the browser asking first.
         if request.headers.get("content-type") != "application/octet-stream":
             raise HTTPException(415, "Send the video as application/octet-stream.")
@@ -152,6 +176,35 @@ def create_app(home: Path = Path("data/games"), start_worker: bool = True) -> Fa
             raise
         return find(game)
 
+    def parts() -> Uploads:
+        if uploads is None:
+            raise HTTPException(503, "Adding videos isn't switched on for this website yet.")
+        return uploads
+
+    @app.post("/api/uploads", status_code=201)
+    def start_upload(video: NewVideo):
+        suffix = Path(video.name).suffix.lower()
+        if suffix not in TYPES:
+            raise HTTPException(400, "Choose an MP4, MOV, M4V, MKV or WebM video.")
+        return parts().start(Path(video.name).stem[:120] or "Untitled", suffix, video.size)
+
+    @app.put("/api/uploads/{game}/{number}", status_code=204)
+    async def add_part(game: str, number: int, request: Request):
+        if request.headers.get("content-type") != "application/octet-stream":
+            raise HTTPException(415, "Send the video as application/octet-stream.")
+        body = bytearray()
+        async for chunk in request.stream():
+            body += chunk
+            if len(body) > PART_BYTES:
+                raise HTTPException(413, "This part is too big.")
+        await run_in_threadpool(parts().add_part, game, number, bytes(body))
+
+    @app.post("/api/uploads/{game}/work")
+    def work(game: str):
+        """One round of the analysis, reported line by line. Ask again while it says "more"."""
+        lines = (json.dumps(report) + "\n" for report in parts().work(game))
+        return StreamingResponse(lines, media_type="application/x-ndjson")
+
     @app.get("/api/games/{game}")
     def read(game: str):
         return find(game)
@@ -162,13 +215,21 @@ def create_app(home: Path = Path("data/games"), start_worker: bool = True) -> Fa
         values = {k: v.strip() for k, v in changes.model_dump(exclude_none=True).items()}
         if not all(values.values()):
             raise HTTPException(400, "A name can't be empty.")
-        if values:
+        if uploads and (mine := uploads.read(game)):
+            if mine["status"] != "done":
+                raise HTTPException(409, "Wait until the analysis is finished.")
+            uploads.save(mine | values)
+        elif values:
+            changeable()
             store.update(game, **values)
         return find(game)
 
     @app.delete("/api/games/{game}", status_code=204)
     def delete(game: str):
+        if uploads and uploads.read(game):
+            return uploads.delete(game)
         running = find(game)["status"] == "running"
+        changeable()
         store.delete(game)
         if not running:  # otherwise the worker notices and cleans up
             shutil.rmtree(store.folder(game), ignore_errors=True)
@@ -177,11 +238,15 @@ def create_app(home: Path = Path("data/games"), start_worker: bool = True) -> Fa
     def video(game: str):
         folder, source = store.folder(game), find(game)["source"]
         watch = folder / "watch.mp4"
-        return FileResponse(watch if watch.exists() else folder / source)
+        path = watch if watch.exists() else folder / source
+        if not path.is_file():
+            raise HTTPException(404, "The full video isn't kept here.")
+        return FileResponse(path)
 
     @app.post("/api/games/{game}/labels", status_code=201)
     def add_label(game: str, label: Label):
         seconds = find(game)["seconds"]
+        changeable()
         if label.start >= seconds:
             raise HTTPException(400, "This play starts after the video ends.")
         label.end = min(label.end, seconds)  # a player can report a moment past the last frame
@@ -193,12 +258,14 @@ def create_app(home: Path = Path("data/games"), start_worker: bool = True) -> Fa
 
     @app.delete("/api/labels/{label}", status_code=204)
     def delete_label(label: int):
+        changeable()
         if not store.delete_label(label):
             raise HTTPException(409, "This label can't be removed any more.")
 
     @app.post("/api/games/{game}/labeled")
     def finish_labels(game: str):
         found = find(game)
+        changeable()
         if not (found["test"] or found["train"]) or found["status"] != "done":
             raise HTTPException(409, "This video isn't ready to be scored.")
         store.update(game, labeled=1)
@@ -243,34 +310,55 @@ def create_app(home: Path = Path("data/games"), start_worker: bool = True) -> Fa
     @app.get("/api/games/{game}/jersey/{team}")
     def jersey(game: str, team: int):
         path = store.folder(find(game)["id"]) / f"jersey{team}.jpg"
+        if uploads and not path.exists() and (picture := uploads.file(game, f"jersey{team}.jpg")):
+            return Response(picture, media_type="image/jpeg")
         if not path.exists():
             raise HTTPException(404, "No jersey picture.")
         return FileResponse(path)
 
     @app.get("/api/games/{game}/plays/{play}/clip")
-    def clip(game: str, play: int):
-        path = store.folder(game) / "clips" / visible(game, play)["clip"]
-        if not path.exists():
+    def clip(game: str, play: int, request: Request):
+        name = visible(game, play)["clip"]
+        path = store.folder(game) / "clips" / name
+        if path.exists():
+            # Online a clip never changes, so browsers may keep it instead of asking again.
+            keep = {"cache-control": "public, max-age=86400"} if online else None
+            return FileResponse(path, media_type="video/mp4", headers=keep)
+        body = uploads.file(game, name) if uploads else None
+        if body is None:
             raise HTTPException(404, "This clip no longer exists.")
-        return FileResponse(path, media_type="video/mp4")
+        return _part_of(body, request.headers.get("range"))
 
     @app.patch("/api/games/{game}/plays/{play}")
     def tag(game: str, play: int, tags: Tags):
         visible(game, play)
-        return store.tag(play, **tags.model_dump(exclude_none=True))
+        values = tags.model_dump(exclude_none=True)
+        if uploads and (mine := uploads.read(game)):
+            for found in mine["plays"]:
+                if found["id"] == play:
+                    found |= values
+                    uploads.save(mine)
+                    return found
+        changeable()
+        return store.tag(play, **values)
 
     @app.post("/api/games/{game}/plays/{play}/share")
     def share(game: str, play: int):
         """Make the play's card: its drawing without any footage, on a link that can be passed on."""
         visible(game, play)
+        if uploads and (mine := uploads.read(game)):
+            return {"id": uploads.share(mine, next(p for p in mine["plays"] if p["id"] == play))}
         card = store.share(play)
         if card is None:
             raise HTTPException(404, "This play no longer exists.")
         return {"id": card}
 
+    def shared(card: str) -> dict | None:
+        return store.card(card) or (uploads.card(card) if uploads else None)
+
     @app.get("/api/cards/{card}")
     def read_card(card: str):
-        found = store.card(card)
+        found = shared(card)
         if found is None:
             raise HTTPException(404, "This play card doesn't exist.")
         return found
@@ -278,7 +366,7 @@ def create_app(home: Path = Path("data/games"), start_worker: bool = True) -> Fa
     @app.get("/play/{card}")
     def card_page(card: str):
         """The website, titled for this card so a pasted link shows what it is."""
-        page, found = WEB / "index.html", store.card(card)
+        page, found = WEB / "index.html", shared(card)
         if not page.exists():
             raise HTTPException(404, "The website isn't built.")
         text = page.read_text()
@@ -302,6 +390,27 @@ def create_app(home: Path = Path("data/games"), start_worker: bool = True) -> Fa
     if WEB.exists():
         app.mount("/", StaticFiles(directory=WEB, html=True))
     return app
+
+
+def _part_of(body: bytes, wanted: str | None) -> Response:
+    """A clip held in memory, or the part of it a player asks for. Safari plays nothing without it.
+
+    Vercel refuses an answer over 4.5 MB unless it is streamed. A player that asks for more than
+    PART_BYTES gets the first of it, and asks again for the rest.
+    """
+    found = re.fullmatch(r"bytes=(\d*)-(\d*)", wanted or "")
+    headers, size = {"accept-ranges": "bytes"}, len(body)
+    if not found or found.groups() == ("", ""):
+        pieces = (body[i : i + 2**18] for i in range(0, size, 2**18))
+        return StreamingResponse(pieces, media_type="video/mp4", headers=headers)
+    first, last = found.groups()
+    begin = int(first) if first else max(0, size - int(last))
+    end = min(int(last), size - 1) if first and last else size - 1
+    if begin > end:
+        return Response(status_code=416, headers=headers | {"content-range": f"bytes */{size}"})
+    end = min(end, begin + PART_BYTES - 1)
+    headers["content-range"] = f"bytes {begin}-{end}/{size}"
+    return Response(body[begin : end + 1], 206, headers, "video/mp4")
 
 
 def remove_old_uploads(store: Store, now: float | None = None) -> None:

@@ -51,6 +51,29 @@ first start; `uv run python scripts/download_models.py` fetches them by hand, or
 A 10-minute video takes just under 2 minutes on an Apple M5 Pro when nothing else is using the
 graphics chip, and about 3 minutes when something is. Everything stays on your computer.
 
+## Put it online
+
+The repository can go on [Vercel](https://vercel.com) as it is, on the free plan:
+
+1. Import the repository as a new project and deploy it. Vercel finds `Dockerfile.vercel`, which
+   builds the site, downloads the models and packs the example clips in `library/`.
+2. To let visitors add videos, open the project's Storage tab, create a Blob store with **private**
+   access, connect it to the project and deploy again. Without it, everything else works.
+
+The public website shows the same pages with these differences: nobody can change the example
+videos, a visitor's own video is only on its own page, and it can be up to 60 seconds and 150 MB.
+The free plan has one slow processor and no graphics chip, and stops every request after five
+minutes, so the analysis runs in rounds of three minutes that save what they saw
+(`src/tactics/api/online.py`). In a container with the same limits, one second of video took about
+16 seconds. The website stops taking videos at about 10 minutes of film a month, before the plan's
+free processor time runs out.
+
+After adding example videos or checking test videos on your own computer, run
+`uv run python scripts/build_library.py` and commit `library/` to show them online.
+
+To try the same thing on your computer, without uploads:
+`docker build -f Dockerfile.vercel -t hoop-lens . && docker run -p 8080:80 hoop-lens`
+
 ## How it works
 
 The app turns video into a top-down map of player movement, then recognizes plays from the movement.
