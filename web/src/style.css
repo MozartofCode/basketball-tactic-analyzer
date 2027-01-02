@@ -455,21 +455,3 @@ button.second:disabled { opacity: 0.4; cursor: default; }
   .viewer { position: static; scroll-margin-top: 0.5rem; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
-
-/* Reports: every team's plays side by side */
-.reports h1 { font-size: clamp(3rem, 9vw, 6rem); font-weight: 850; line-height: 0.9; }
-.reports .segments { margin-bottom: 1rem; }
-.reports tbody th a { display: flex; align-items: center; gap: 0.6rem; white-space: nowrap; }
-.reports .badge { flex: none; width: 1.75rem; }
-.reports td a { position: relative; display: block; margin: -0.6rem -0.9rem; padding: 0.6rem 0.9rem; font-weight: 650; }
-.reports td a:hover { background: var(--board); }
-.reports td i { position: absolute; right: 0.9rem; bottom: 0.3rem; max-width: calc(100% - 1.8rem); height: 3px; border-radius: 2px; }
-.reports td.none { color: var(--line); }
-.reports .note { margin-top: 1rem; }
-.sort { padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
-.sort:hover { text-decoration: underline; }
-th[aria-sort] .sort::after { content: " ↓"; }
-.reports .segments { display: inline-flex; }
-.reports table a { text-decoration: none; }
-.reports tbody th a:hover { text-decoration: underline; }
-.reports thead th { white-space: nowrap; }

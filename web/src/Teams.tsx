@@ -10,9 +10,7 @@ const paint = (team: Team) => ({ "--team": team.color, "--accent": team.accent }
 
 export function Teams({ code }: { code: string }) {
   const { examples, error } = useExamples();
-  // "bos/handoff" opens the Celtics with only their handoffs showing, as the reports link to.
-  const [name, play] = code.split("/");
-  const team = BY_CODE.get(name);
+  const team = BY_CODE.get(code);
   useEffect(() => {
     document.title = team ? `${team.city} ${team.name} | Hoop Lens` : "Teams | Hoop Lens";
     return () => void (document.title = "Hoop Lens");
@@ -20,7 +18,7 @@ export function Teams({ code }: { code: string }) {
   return (
     <main className="wide">
       {error && <p className="error" role="alert">{error}</p>}
-      {team ? <TeamPage key={team.code} team={team} examples={examples} play={play in PLAY_NAMES ? play : null} /> : <Picker />}
+      {team ? <TeamPage key={team.code} team={team} examples={examples} /> : <Picker />}
     </main>
   );
 }
@@ -149,8 +147,8 @@ function Picker() {
   );
 }
 
-function TeamPage({ team, examples, play }: { team: Team; examples: Game[] | null; play: string | null }) {
-  const [only, setOnly] = useState<string | null>(play);
+function TeamPage({ team, examples }: { team: Team; examples: Game[] | null }) {
+  const [only, setOnly] = useState<string | null>(null);
   const at = TEAMS.indexOf(team);
   const [before, after] = [TEAMS[(at + TEAMS.length - 1) % TEAMS.length], TEAMS[(at + 1) % TEAMS.length]];
   const games = useMemo(() => (examples ? examplesFor(team.code, examples) : []), [team, examples]);
