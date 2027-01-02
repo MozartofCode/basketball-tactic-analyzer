@@ -469,3 +469,7 @@ button.second:disabled { opacity: 0.4; cursor: default; }
 .sort { padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
 .sort:hover { text-decoration: underline; }
 th[aria-sort] .sort::after { content: " ↓"; }
+.reports .segments { display: inline-flex; }
+.reports table a { text-decoration: none; }
+.reports tbody th a:hover { text-decoration: underline; }
+.reports thead th { white-space: nowrap; }
