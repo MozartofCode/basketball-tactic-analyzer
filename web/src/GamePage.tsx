@@ -146,7 +146,7 @@ function Playbook({ game }: { game: Game }) {
           {(chosen.scheme || chosen.coverage) && (
             <p className="defended">
               Defended{chosen.scheme === "man" ? " man to man" : chosen.scheme === "zone" ? " with a zone" : ""}
-              {chosen.coverage && `${chosen.scheme === "zone" ? " and" : " with"} a ${chosen.coverage}`}
+              {chosen.coverage === "stay" ? ", no switch" : chosen.coverage && `${chosen.scheme === "zone" ? " and" : " with"} a ${chosen.coverage}`}
             </p>
           )}
           <Share key={chosen.id} play={chosen} game={game.id} />

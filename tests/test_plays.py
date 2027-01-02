@@ -228,8 +228,8 @@ def test_pick_and_roll_coverage():
     def read(defenders):
         return coverage(_drawing(drive | defenders, frames=20, roles=roles, mark=5))
 
-    assert read({5: ([26, 25], [13, 33]), 6: ([20, 27], [9, 27])}) == "drop"
+    assert read({5: ([26, 25], [13, 33]), 6: ([20, 27], [9, 27])}) == "stay"
     assert read({5: ([26, 25], [17, 22]), 6: ([25, 29], [13, 33])}) == "switch"
-    assert read({5: ([26, 25], [15, 33]), 6: ([25, 29], [15, 36])}) is None  # both on the ball
+    assert read({5: ([26, 25], [15, 33]), 6: ([25, 29], [15, 36])}) == "stay"  # both go to the ball, but nobody trades
     assert coverage(_drawing(drive)) is None  # no roles drawn
     assert side(_drawing({}, roles=roles)) == "middle"

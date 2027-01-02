@@ -43,11 +43,11 @@ PLAY_WORDS = [
     ("isolation", r"\biso(?:s|lations?)?\b|one[ -]on[ -]one|1[ -]on[ -]1"),
     ("post_up", r"post[ -]?ups?|\bpost(?:s|ing)?\b|back(?:ing|s)?[ -]?downs?"),
 ]  # fmt: skip
-COVERAGE_WORDS = [("switch", r"switch\w*"), ("drop", r"drop\w*")]
+COVERAGE_WORDS = [("switch", r"switch\w*"), ("stay", r"stay\w*|no[ -]switch\w*|drop\w*|fight\w* (?:over|through)")]
 SCHEME_WORDS = [("zone", r"zones?\b"), ("man", r"man[ -]to[ -]man|\bman\b(?: defen[cs]e)?")]
 SIDE_WORDS = [("left", r"left"), ("right", r"right"), ("middle", r"middle|cent(?:er|re)|top of the key")]
-DEFENDING = r"(?:'s)?\s+(?:defen|guard|cover|switch|drop|play(?:s|ed)? (?:a )?(?:zone|man))"
-LABELS = {"switch": "Switch", "drop": "Drop", "man": "Man to man", "zone": "Zone",
+DEFENDING = r"(?:'s)?\s+(?:defen|guard|cover|switch|stay|play(?:s|ed)? (?:a )?(?:zone|man))"
+LABELS = {"switch": "Switch", "stay": "Stay", "man": "Man to man", "zone": "Zone",
           None: "Unclear"}  # fmt: skip
 EXAMPLES = [
     "Which team runs the most pick and rolls?",
@@ -60,7 +60,7 @@ EXAMPLES = [
 # Words a question is likely to use, so that a misspelled one can be put right.
 VOCABULARY = [
     "pick", "roll", "rolls", "screen", "screens", "handoff", "handoffs", "isolation", "isolations",
-    "post", "posts", "ball", "switch", "switches", "switched", "drop", "drops", "dropped", "zone", "defense", "defend", "defended", "defends", "guard",
+    "post", "posts", "ball", "switch", "switches", "switched", "stay", "stays", "stayed", "zone", "defense", "defend", "defended", "defends", "guard",
     "guards", "cover", "coverage", "against", "versus", "compare", "left", "right", "middle",
     "center", "which", "where", "often", "percent", "share", "most", "least", "fewest", "common",
     "favorite", "clearest", "longest", "shortest", "many",
@@ -179,7 +179,7 @@ def answer(question: str, plays: list[dict]) -> dict:
     by_play = not kinds and bool(
         re.search(r"(?:what|which) (?:play|action|set)s?|most common|favou?rite|play mix|\bwhat\b.*\b(?:run|runs|ran|use|uses)\b", rest)
     )
-    share = bool(kinds) and bool(re.search(r"how often|how much|percent|share\b|%", rest))
+    share = bool(kinds or coverages) and bool(re.search(r"how often|how much|percent|share\b|%", rest))
     best = bool(re.search(r"clear|best|cleanest|surest|confident|textbook", rest))
     length = re.search(r"longest|shortest|quickest", rest)
     limit = re.search(r"\b(?:top|show|first|best|give me)?\s*(\d{1,2}|" + "|".join(NUMBERS) + r")\b", rest)
@@ -199,13 +199,13 @@ def answer(question: str, plays: list[dict]) -> dict:
                 "answer": "That didn't read as a question about plays. Name a play, a team, a side of "
                           "the court or a way of defending."}  # fmt: skip
 
-    def matches(p: dict, kind: bool = True) -> bool:
+    def matches(p: dict, kind: bool = True, cover: bool = True) -> bool:
         return (
             (not kind or not kinds or p["play"] in kinds)
             and (not offense or p["offense"].lower() in offense)
             and (not defense or p["defense"].lower() in defense)
             and (not video or {p["offense"].lower(), p["defense"].lower()} >= set(video))
-            and (not coverages or p["coverage"] in coverages)
+            and (not cover or not coverages or p["coverage"] in coverages)
             and (not schemes or p["scheme"] in schemes)
             and (not sides or p["side"] in sides)
         )
@@ -225,12 +225,13 @@ def answer(question: str, plays: list[dict]) -> dict:
         return f"{count} {things}" if len(kinds) > 1 else _plural(count, what)
 
     teams = sorted(n.title() for n in offense)
+    covered = " defended " + " or ".join("without a switch" if c == "stay" else "with a switch" for c in coverages)
     detail = "".join(
         [f" by the {(' or the ' if compared else ' and the ').join(teams)}" if offense else "",
          f" against the {' and the '.join(sorted(n.title() for n in defense))}" if defense else "",
          f" in {' at '.join(n.title() for n in video)} videos" if video else "",
          f" from the {' or '.join(sides)}" if sides else "",
-         f" defended with a {' or '.join(coverages)}" if coverages else "",
+         covered if coverages else "",
          f" against {' or '.join(LABELS[s].lower() for s in schemes)} defense" if schemes else ""]
     )  # fmt: skip
 
@@ -275,8 +276,13 @@ def answer(question: str, plays: list[dict]) -> dict:
             side = ", counted for the team defending" if group == "defense" else ""
             reply = f"{'Fewest' if least else 'Most'} {things}{detail}{side}: {_names(tied)}, {each}."
     elif share:
-        total = sum(matches(p, kind=False) for p in plays)
-        reply = f"{len(found)} of {_plural(total, 'play')}{detail} were {things}: {round(100 * len(found) / total)}%."
+        if coverages:  # a share of the pick and rolls, whatever their coverage
+            total = sum(matches(p, cover=False) and p["play"] == "pick_and_roll" for p in plays)
+            reply = f"{len(found)} of {_plural(total, 'pick and roll')}{detail.replace(covered, '')} were{covered}"
+        else:
+            total = sum(matches(p, kind=False) for p in plays)
+            reply = f"{len(found)} of {_plural(total, 'play')}{detail} were {things}"
+        reply += f": {round(100 * len(found) / max(total, 1))}%."
     elif best or length:
         order = "clearest" if best else length[0]
         reply = f"The {order} {what}{detail}." if len(found) == 1 else f"The {len(found)} {order} {things}{detail}."

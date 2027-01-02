@@ -340,7 +340,7 @@ function Defended({ team, examples }: { team: Team; examples: Game[] }) {
         {screens.length > 0 && (
           <div className="panel">
             <h3>Pick and Roll Coverage</h3>
-            {bars(screens, "coverage", ["drop", "switch"])}
+            {bars(screens, "coverage", ["switch", "stay"])}
           </div>
         )}
       </div>

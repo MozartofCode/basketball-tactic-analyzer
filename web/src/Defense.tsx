@@ -6,14 +6,14 @@ import { TEAMS } from "./nba";
 
 type Pick = { kind: "scheme" | "coverage"; read: string };
 const FIRST: Pick = { kind: "scheme", read: "man" }; // shown when the page opens
-const ALL: Pick[] = [FIRST, { kind: "scheme", read: "zone" }, { kind: "coverage", read: "drop" }, { kind: "coverage", read: "switch" }];
+const ALL: Pick[] = [FIRST, { kind: "scheme", read: "zone" }, { kind: "coverage", read: "switch" }, { kind: "coverage", read: "stay" }];
 export const READ_COLORS: Record<string, string> = {
-  man: "#17233c", zone: "#c2500c", drop: "#157a4a", switch: "#1a6fb0",
+  man: "#17233c", zone: "#c2500c", stay: "#157a4a", switch: "#1a6fb0",
 };
 const NOTES: Record<string, string> = {
   man: "Defenders travel with the players they guard.",
   zone: "Defenders stay in their areas while attackers cross the floor.",
-  drop: "The screener's defender waits below the screen, between the ball and the rim.",
+  stay: "Both defenders keep the players they were guarding before the screen.",
   switch: "The two defenders trade players at the screen.",
 };
 
@@ -111,7 +111,7 @@ export function Defense({ team: address }: { team: string }) {
             </section>
             <section className="panel">
               <h2>Pick and Roll Coverage</h2>
-              <Reads kind="coverage" from={screens} reads={["drop", "switch"]} pick={pick} setPick={setPick} />
+              <Reads kind="coverage" from={screens} reads={["switch", "stay"]} pick={pick} setPick={setPick} />
             </section>
           </div>
           {pick && (

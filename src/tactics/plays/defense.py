@@ -8,13 +8,11 @@ hand and have not been checked against a coach's labels.
 import numpy as np
 from scipy.optimize import linear_sum_assignment
 
-BASKET = np.array([5.25, 25.0])
 RATE = 5  # diagram points a second
 
 MIN_POINTS = 8  # a pair seen together for less than this says nothing
 FAR = 8.0  # feet an attacker must travel before following him can show
 MAN, ZONE = 0.30, 0.15  # share of the attackers' travel their defenders copy
-SAG = 4.0  # feet the screener's defender stays below the screen in a drop
 
 
 def _paths(diagram: list[dict], offense: bool) -> tuple[np.ndarray, list[dict]]:
@@ -72,7 +70,7 @@ def following(diagram: list[dict]) -> float | None:
 
 
 def coverage(diagram: list[dict]) -> str | None:
-    """How a pick and roll's screen was defended: "switch" or "drop". None when unclear.
+    """How a pick and roll's screen was defended: "switch" or "stay". None when unclear.
 
     The ball handler's defender and the screener's defender are the ones nearest each in the
     second before the screen. Where those two are one to two seconds after it decides the read.
@@ -111,14 +109,8 @@ def coverage(diagram: list[dict]) -> str | None:
         return None
     if ball[on_screener] + 2 < ball[on_ball] and big[on_ball] < big[on_screener]:
         return "switch"  # they traded players
-    # Drop: the screener's defender waits below the screen, and stays between the ball and the rim.
-    to_rim = lambda xy: np.nanmean(np.linalg.norm(xy - BASKET, axis=-1))
-    if (
-        to_rim(defense[on_screener, before]) + SAG < to_rim(screener[before])
-        and to_rim(defense[on_screener, after]) + 2 < to_rim(handler[after])
-        and ball[on_ball] < ball[on_screener]
-    ):
-        return "drop"
+    if ball[on_ball] < ball[on_screener]:
+        return "stay"  # the same defender is still the one on the ball
     return None
 
 
