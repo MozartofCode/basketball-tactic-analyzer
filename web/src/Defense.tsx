@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { getDefense, type Found } from "./api";
+import { Badge } from "./Badge";
 import { Clips, readName } from "./Clips";
+import { TEAMS } from "./nba";
 
 type Pick = { kind: "scheme" | "coverage"; read: string };
 const FIRST: Pick = { kind: "scheme", read: "man" }; // shown when the page opens
@@ -42,13 +44,13 @@ export function Defense({ team: address }: { team: string }) {
   const [plays, setPlays] = useState<Found[] | null>(null);
   const [error, setError] = useState("");
   const [wanted, setPick] = useState<Pick>(FIRST);
+  useEffect(() => setPick(FIRST), [address]); // another team starts on man to man again
   let team = "";
   try {
     team = decodeURIComponent(address);
   } catch {
     // a broken address shows every defense
   }
-  const setTeam = (name: string) => void (location.hash = name ? `#/coverages/${encodeURIComponent(name)}` : "#/coverages");
 
   useEffect(() => {
     getDefense().then(setPlays, (e: Error) => setError(e.message));
@@ -70,17 +72,31 @@ export function Defense({ team: address }: { team: string }) {
   return (
     <main className="coach">
       <header>
-        <div className="top">
-          <div>
-            <h1>Coverages</h1>
-          </div>
-          {teams.length > 0 && (
-            <select aria-label="Defending team" value={team} onChange={(e) => { setTeam(e.target.value); setPick(FIRST); }}>
-              <option value="">All defenses</option>
-              {teams.map((name) => <option key={name}>{name}</option>)}
-            </select>
-          )}
-        </div>
+        <h1>Coverages</h1>
+        {teams.length > 0 && (
+          <nav className="strip wrap" aria-label="Defending team">
+            <ul>
+              <li><a className="all" href="#/coverages" aria-current={team ? undefined : "true"}>All teams</a></li>
+              {teams.map((name) => {
+                const known = TEAMS.find((t) => t.name === name);
+                return (
+                  <li key={name}>
+                    <a
+                      className={known ? undefined : "all"}
+                      href={`#/coverages/${encodeURIComponent(name)}`}
+                      style={known && ({ "--team": known.color } as React.CSSProperties)}
+                      aria-current={team === name ? "true" : undefined}
+                      aria-label={`${name} defense`}
+                      title={name}
+                    >
+                      {known ? <Badge team={known} /> : name}
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+        )}
         {error && <p className="error" role="alert">{error}</p>}
       </header>
       {plays && plays.length === 0 && (

@@ -458,13 +458,18 @@ button.second:disabled { opacity: 0.4; cursor: default; }
 .reads i { height: 0.7rem; background: var(--board); border-radius: 999px; overflow: hidden; }
 .reads b { display: block; height: 100%; border-radius: 999px; }
 .reads strong { text-align: right; font-variant-numeric: tabular-nums; }
-.coach select { padding: 0.5rem 0.75rem; background: var(--sheet); border: 2px solid var(--line); border-radius: 8px; font-weight: 600; }
 .found ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 0.6rem; }
 .found .clip { display: grid; gap: 0.1rem; text-align: left; line-height: 1.25; }
 .found .clip[aria-pressed="true"] { border-color: var(--ink); }
 .found .clip small { color: var(--faint); font-size: 0.8125rem; }
 .found .caption { margin: 0.5rem 0 1rem; }
 .found .caption a { color: inherit; }
+.strip.wrap { margin: 0.75rem 0 0; }
+.strip.wrap ul { flex-wrap: wrap; align-items: center; overflow: visible; padding: 0; }
+.strip.wrap li a { width: 2.75rem; }
+.strip.wrap li a.all { width: auto; padding: 0.45rem 0.9rem; background: var(--sheet); border: 2px solid transparent; border-radius: 999px; color: var(--ink); font-weight: 600; opacity: 1; white-space: nowrap; }
+.strip.wrap li a.all:hover { transform: none; border-color: var(--line); }
+.strip.wrap li a.all[aria-current] { border-color: var(--ink); }
 .defended { margin-top: 0.25rem; color: var(--faint); font-weight: 600; }
 .clip .read { display: inline-block; margin-left: 0.4rem; padding: 0 0.4rem; background: var(--board); border-radius: 999px; font-size: 0.75rem; font-weight: 700; }
 .defended-by { margin-top: 2.5rem; }
