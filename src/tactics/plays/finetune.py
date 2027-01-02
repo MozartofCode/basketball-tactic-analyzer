@@ -1,10 +1,14 @@
 """Adapt the play model to real broadcasts: `python -m tactics.plays.finetune`.
 
 Starts from the model trained on NBA position data and continues on a mix of that data and labeled
-broadcast games. Every setting is judged on games the model did not train on (five folds), and the
-test games in docs/ai_labels.json are never touched here. Labels made on the app's training page
-are copied to docs/train_labels.json first, so the result can be repeated without the app. The new model is saved only if it beats the
-old one on those unseen games.
+broadcast games. Every setting is judged on games the model did not train on (five folds). Labels
+made on the app's training page are copied to docs/train_labels.json first, so the result can be
+repeated without the app. The new model is saved only if it beats the old one on those unseen
+games.
+
+With `--checked` the games are the test videos a person has finished on the Accuracy page instead
+(copied to docs/human_labels.json). A model saved this way has trained on those videos, so they
+can no longer test it: only the five-fold score above and the test videos left unfinished can.
 """
 
 import argparse
@@ -29,6 +33,7 @@ from tactics.plays.train import GAMES, load_training
 from tactics.tracking.schema import CourtTracks
 
 BROADCAST, LABELS = Path("data/broadcast"), Path("docs/train_labels.json")
+CHECKED = Path("docs/human_labels.json")
 FOLDS, VIDEO, REPLAY = 5, 128, 384  # folds, then windows of each kind in a batch
 SETTINGS = [(200, 1e-4), (400, 3e-4), (1000, 3e-4), (1000, 1e-3)]  # steps, learning rate
 GRID = np.arange(0.1, 0.96, 0.05)
@@ -37,9 +42,9 @@ GRID = np.arange(0.1, 0.96, 0.05)
 class Game:
     """One labeled broadcast game: its possessions and the plays seen in it."""
 
-    def __init__(self, name: str, labels: list[dict]):
+    def __init__(self, name: str, labels: list[dict], tracks: Path | None = None):
         self.possessions = split_possessions(
-            CourtTracks.load(BROADCAST / name / "tracks.npz"), video=True
+            CourtTracks.load(tracks or BROADCAST / name / "tracks.npz"), video=True
         )
         events = [(Event(r["play"], r["start"], r["end"]), r["unsure"]) for r in rows(labels)]
         self.sure = [e for e, unsure in events if not unsure]
@@ -159,20 +164,37 @@ def load_labels(store: Store) -> dict[str, list[dict]]:
     return json.loads(LABELS.read_text()) if LABELS.exists() else {}
 
 
+def load_checked(store: Store) -> tuple[dict[str, list[dict]], dict[str, Path]]:
+    """The plays a person confirmed in finished test videos, and where each video's tracks are."""
+    kept, labels, tracks = ("play", "team", "start", "end", "unsure"), {}, {}
+    for game in store.games(test=True):
+        if game["labeled"] and game["status"] == "done":
+            found = store.game(game["id"])["labels"]
+            labels[game["name"]] = [{k: r[k] for k in kept} | {"unsure": bool(r["unsure"])} for r in found]
+            tracks[game["name"]] = store.folder(game["id"]) / "tracks.npz"
+    if labels:
+        CHECKED.write_text(json.dumps(dict(sorted(labels.items())), indent=1) + "\n")
+    return labels, tracks
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", type=Path, default=Path("models/plays_positions.pt"))
     parser.add_argument("--out", type=Path, default=Path("models/plays.pt"))
     parser.add_argument("--replay-games", type=int, default=60)
+    parser.add_argument("--checked", action="store_true",
+                        help="learn from the test videos finished on the Accuracy page")  # fmt: skip
     args = parser.parse_args()
     device = best_device()
-    labels = load_labels(Store(Path("data/games")))
+    store, tracks = Store(Path("data/games")), {}
+    labels, tracks = load_checked(store) if args.checked else (load_labels(store), {})
     if len(labels) < MIN_GAMES:
-        raise SystemExit(f"Finish at least {MIN_GAMES} games on the training page first. "
+        raise SystemExit(f"Finish at least {MIN_GAMES} games on the "
+                         f"{'Accuracy' if args.checked else 'training'} page first. "
                          f"{len(labels)} are finished.")  # fmt: skip
     if not args.base.exists():
         shutil.copy("models/plays.pt", args.base)
-    games = [Game(name, plays) for name, plays in sorted(labels.items())]
+    games = [Game(name, plays, tracks.get(name)) for name, plays in sorted(labels.items())]
     print(f"{len(games)} games, {sum(len(g.possessions) for g in games)} possessions, "
           f"{sum(len(g.sure) for g in games)} sure plays, {sum(len(g.unsure) for g in games)} unsure")  # fmt: skip
     paths = [p for p in sorted(GAMES.glob("*.npz")) if split_of(p) == "train"]

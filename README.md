@@ -14,7 +14,8 @@ It recognizes five plays: pick and roll, handoff, isolation, post-up and off-bal
 
 **How good is it?** On 20 unseen NBA games it found about a third of the plays (19 of 54), and 70%
 of the plays it reported were right (19 of 27). The answers it was compared with were
-[labeled by AI, not by a person](#real-broadcasts). Treat it as a working prototype.
+[labeled by AI, not by a person](#real-broadcasts). A person then checked 11 of those games: it found
+12 of 33 plays (36%), and 55% of its reports were right (12 of 22). Treat it as a working prototype.
 
 ## Use it
 
@@ -93,6 +94,24 @@ seeing the app's answers. No person has checked them. They marked 32 more plays 
 count neither way. A second AI reviewer labeled five of the games separately and matched 10 of the
 first one's 11 sure plays. Two copies of the same AI can share the same mistakes, so that agreement
 is weaker evidence than two people agreeing.
+
+**Checked by a person.** A person went through 11 of the 20 games on the Accuracy page, answering
+yes or no to the app's and the AI reviewers' plays mixed together, and adding any that were missing
+([how](#test-it-yourself); the labels are in `docs/human_labels.json`):
+
+| Play | Real plays | Found | Wrongly reported | F1 |
+|---|---|---|---|---|
+| Pick and roll | 17 | 5 | 1 | 0.43 |
+| Handoff | 3 | 1 | 1 | 0.40 |
+| Isolation | 2 | 0 | 2 | 0.00 |
+| Post-up | 0 | 0 | 1 | n/a |
+| Off-ball screen | 11 | 6 | 5 | 0.55 |
+| All | 33 | 12 (36%) | 10 | 0.44 |
+
+The likely range is 13% to 57% for plays found and 22% to 83% for reports that were right. The team
+was right for every play found. The share of plays found agrees with the AI labels. The share of
+reports that were right is lower (55% against 70%), mostly because the person rejected five of the
+app's off-ball screens.
 
 **Why it misses plays.** In half of these games, which were checked for causes, the players were
 mostly tracked well, but the play model often gave real plays a low score. Accepting lower scores
@@ -194,8 +213,23 @@ To adapt the play model to real broadcasts:
 3. Run `python -m tactics.plays.finetune`. It keeps a new model only if it does better on games it
    did not train on, and saves the labels it used in `docs/train_labels.json`.
 
-**The retraining has not been run yet:** the code is tested, but those games have no
-labels, so the results above are from the model before this step.
+Those training games have no labels yet. As a first try, the same step was run on the 11 test games
+a person checked (`python -m tactics.plays.finetune --checked`), training on some and scoring on the
+rest, five ways:
+
+| Model, on games it did not train on | Found | Wrongly reported | F1 |
+|---|---|---|---|
+| Current | 12 of 33 | 10 | 0.44 |
+| Adapted, 200 steps | 21 of 33 | 20 | 0.57 |
+| Adapted, 400 steps | 18 of 33 | 21 | 0.50 |
+| Adapted, 1000 steps | 13 of 33 | 25 | 0.37 |
+
+The best one found many more plays and reported twice as many wrong ones. On the 9 test games it
+never saw, scored against the AI labels, it was no better than the current model: 11 of 25 found
+with 6 wrong (F1 0.52), against 10 of 25 with 1 wrong (F1 0.56). With 33 plays that is not
+evidence of an improvement, so **the app keeps the current model**, and the 11 games still count as
+a fair test of it. Longer training did worse, which points to too few labeled games rather than
+too little training.
 
 ## For developers
 
