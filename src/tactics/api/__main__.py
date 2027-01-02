@@ -18,8 +18,8 @@ if __name__ == "__main__":
     missing = [str(p) for p in MODELS.values() if not p.exists()]
     if missing:
         sys.exit(
-            f"Missing {', '.join(missing)}. Fetch the published models with "
-            "`uv run python scripts/download_models.py`, or see the README to train your own."
+            f"Missing {', '.join(missing)}. They come with the repository: "
+            "`git checkout models` brings them back, or see the README to train your own."
         )
     if shutil.which("ffmpeg") is None:
         sys.exit("ffmpeg is not installed.")

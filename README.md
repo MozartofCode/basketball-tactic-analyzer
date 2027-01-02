@@ -44,9 +44,7 @@ of the plays it reported were right (19 of 27). The answers it was compared with
   plays a zone and leaves 20% unclear. On the example broadcasts it leaves about 40% of plays and
   two thirds of pick and rolls unclear.
 
-The trained models are published with the project's
-[releases](https://github.com/MozartofCode/hoop-lens/releases) and are fetched on the
-first start; `uv run python scripts/download_models.py` fetches them by hand, or you can
+The trained models come with the repository, in `models/`, or you can
 [train your own](#train-the-models). Use videos you have the right to use, filmed from the main sideline camera, up to 15 minutes.
 A 10-minute video takes just under 2 minutes on an Apple M5 Pro when nothing else is using the
 graphics chip, and about 3 minutes when something is. Everything stays on your computer.
@@ -55,8 +53,8 @@ graphics chip, and about 3 minutes when something is. Everything stays on your c
 
 The repository can go on [Vercel](https://vercel.com) as it is, on the free plan:
 
-1. Import the repository as a new project and deploy it. Vercel finds `Dockerfile.vercel`, which
-   builds the site, downloads the models and packs the example clips in `library/`.
+1. Import the repository as a new project and deploy it. Vercel finds `app.py`, installs the Python
+   packages, builds the pages and packs in the models and the example clips in `library/`.
 2. To let visitors add videos, open the project's Storage tab, create a Blob store with **private**
    access, connect it to the project and deploy again. Without it, everything else works.
 
@@ -72,9 +70,6 @@ free processor time runs out.
 
 After adding example videos or checking test videos on your own computer, run
 `uv run python scripts/build_library.py` and commit `library/` to show them online.
-
-To try the same thing on your computer, without uploads:
-`docker build -f Dockerfile.vercel -t hoop-lens . && docker run -p 8080:80 hoop-lens`
 
 ## How it works
 

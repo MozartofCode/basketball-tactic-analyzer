@@ -1,7 +1,9 @@
 /.venv
 /data
-/models
 /outputs
 /runs
+/docs/demo.mp4
 /web/dist
 /web/node_modules
+**/.DS_Store
+**/__pycache__

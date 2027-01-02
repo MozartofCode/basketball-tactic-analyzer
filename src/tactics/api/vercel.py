@@ -1,4 +1,4 @@
-"""The app as it runs on Vercel: `uvicorn tactics.api.vercel:app`. See Dockerfile.vercel."""
+"""The app as it runs on Vercel, which starts it from app.py in the main folder."""
 
 import os
 import shutil

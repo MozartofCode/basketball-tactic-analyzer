@@ -4,9 +4,9 @@ __pycache__/
 .ruff_cache/
 .env
 .DS_Store
-# footage, datasets and weights are never committed
+# footage, datasets and training runs are never committed, only what the app and website need
 data/
-models/
+models/*
 runs/
 outputs/
 *.pt
@@ -14,6 +14,9 @@ outputs/
 *.mp4
 !docs/demo.mp4
 !library/**/*.mp4
+!models/players.pth
+!models/court.pt
+!models/plays.pt
 *.mov
 *.7z
 *.parquet

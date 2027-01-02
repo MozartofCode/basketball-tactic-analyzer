@@ -13,7 +13,8 @@ import cv2
 from tactics.api.db import Store
 from tactics.perception.pipeline import VideoError
 
-MODELS = {name: Path("models") / name for name in ("players.pth", "court.pt", "plays.pt")}
+FOLDER = Path(__file__).parents[3] / "models"
+MODELS = {name: FOLDER / name for name in ("players.pth", "court.pt", "plays.pt")}
 log = logging.getLogger("tactics.worker")
 
 
