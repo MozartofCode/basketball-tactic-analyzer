@@ -3,6 +3,8 @@ import { getDefense, type Found } from "./api";
 import { Clips, readName } from "./Clips";
 
 type Pick = { kind: "scheme" | "coverage"; read: string };
+const FIRST: Pick = { kind: "scheme", read: "man" }; // shown when the page opens
+const ALL: Pick[] = [FIRST, { kind: "scheme", read: "zone" }, { kind: "coverage", read: "drop" }, { kind: "coverage", read: "switch" }];
 export const READ_COLORS: Record<string, string> = {
   man: "#17233c", zone: "#c2500c", drop: "#157a4a", switch: "#1a6fb0",
 };
@@ -14,7 +16,7 @@ const NOTES: Record<string, string> = {
 };
 
 function Reads({ kind, from, reads, pick, setPick }: {
-  kind: Pick["kind"]; from: Found[]; reads: string[]; pick: Pick | null; setPick: (pick: Pick | null) => void;
+  kind: Pick["kind"]; from: Found[]; reads: string[]; pick: Pick | null; setPick: (pick: Pick) => void;
 }) {
   return (
     <ul className="reads">
@@ -23,7 +25,7 @@ function Reads({ kind, from, reads, pick, setPick }: {
         const on = pick?.kind === kind && pick.read === read;
         return (
           <li key={read}>
-            <button aria-pressed={on} disabled={count === 0} onClick={() => setPick(on ? null : { kind, read })}>
+            <button aria-pressed={on} disabled={count === 0} onClick={() => setPick({ kind, read })}>
               <span>{readName(read)}</span>
               <i><b style={{ width: `${(count / Math.max(from.length, 1)) * 100}%`, background: READ_COLORS[read] }} /></i>
               <strong>{count}</strong>
@@ -39,7 +41,7 @@ function Reads({ kind, from, reads, pick, setPick }: {
 export function Defense({ team: address }: { team: string }) {
   const [plays, setPlays] = useState<Found[] | null>(null);
   const [error, setError] = useState("");
-  const [pick, setPick] = useState<Pick | null>(null);
+  const [wanted, setPick] = useState<Pick>(FIRST);
   let team = "";
   try {
     team = decodeURIComponent(address);
@@ -60,10 +62,10 @@ export function Defense({ team: address }: { team: string }) {
   );
   const mine = useMemo(() => (plays ?? []).filter((p) => !team || p.defense === team), [plays, team]);
   const screens = useMemo(() => mine.filter((p) => p.play === "pick_and_roll"), [mine]);
-  const chosen = useMemo(
-    () => (pick ? (pick.kind === "scheme" ? mine : screens).filter((p) => p[pick.kind] === pick.read) : []),
-    [pick, mine, screens],
-  );
+  const matching = (one: Pick) => (one.kind === "scheme" ? mine : screens).filter((p) => p[one.kind] === one.read);
+  // The bar that was chosen, or the first one with plays when this defense has none of those.
+  const pick = [wanted, ...ALL].find((one) => matching(one).length > 0) ?? null;
+  const chosen = useMemo(() => (pick ? matching(pick) : []), [pick?.kind, pick?.read, mine, screens]);
 
   return (
     <main className="coach">
@@ -73,7 +75,7 @@ export function Defense({ team: address }: { team: string }) {
             <h1>Coverages</h1>
           </div>
           {teams.length > 0 && (
-            <select aria-label="Defending team" value={team} onChange={(e) => { setTeam(e.target.value); setPick(null); }}>
+            <select aria-label="Defending team" value={team} onChange={(e) => { setTeam(e.target.value); setPick(FIRST); }}>
               <option value="">All defenses</option>
               {teams.map((name) => <option key={name}>{name}</option>)}
             </select>
@@ -96,17 +98,13 @@ export function Defense({ team: address }: { team: string }) {
               <Reads kind="coverage" from={screens} reads={["drop", "switch"]} pick={pick} setPick={setPick} />
             </section>
           </div>
-          <section className="panel" aria-live="polite">
-            {pick ? (
-              <>
-                <h2>{readName(pick.read)} <small>{chosen.length === 1 ? "1 play" : `${chosen.length} plays`}</small></h2>
-                <p className="note">{NOTES[pick.read]}</p>
-                <Clips plays={chosen} />
-              </>
-            ) : (
-              <p className="note">Choose a bar to watch those plays.</p>
-            )}
-          </section>
+          {pick && (
+            <section className="panel" aria-live="polite">
+              <h2>{readName(pick.read)} <small>{chosen.length === 1 ? "1 play" : `${chosen.length} plays`}</small></h2>
+              <p className="note">{NOTES[pick.read]}</p>
+              <Clips plays={chosen} />
+            </section>
+          )}
         </>
       )}
     </main>
