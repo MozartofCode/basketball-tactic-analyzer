@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { clock, getGame, PLAY_NAMES, tagPlay, type Game, type Play, type Tags } from "./api";
 import { Court, Diagram, place } from "./Diagram";
+import { Player } from "./Player";
 
 type Point = [number, number];
 
@@ -151,8 +152,8 @@ export function Report({ id }: { id: string }) {
             </div>
             {now && (
               <div className="no-print">
-                <video
-                  key={now.id}
+                <Player
+                  clip={now.id}
                   ref={player}
                   src={`/api/plays/${now.id}/clip`}
                   controls

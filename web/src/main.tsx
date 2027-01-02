@@ -7,6 +7,7 @@ import { CardPage } from "./Card";
 import { GamePage } from "./GamePage";
 import { Landing } from "./Landing";
 import { Report } from "./Report";
+import { Reports } from "./Reports";
 import { Credits, Footer, Privacy, Terms } from "./Legal";
 import { LabelPage } from "./LabelPage";
 import { Nav } from "./Nav";
@@ -43,6 +44,7 @@ function Page({ id }: { id: string }) {
   if (!id) return <Landing />;
   if (id === "analyze") return <Analyze />;
   if (id === "teams" || id.startsWith("teams/")) return <Teams code={id.slice("teams/".length)} />;
+  if (id === "reports") return <Reports />;
   if (id === "privacy") return <Privacy />;
   if (id === "terms") return <Terms />;
   if (id === "credits") return <Credits />;

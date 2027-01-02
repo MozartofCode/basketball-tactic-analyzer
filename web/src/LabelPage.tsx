@@ -1,4 +1,5 @@
 import { Jersey } from "./Jersey";
+import { Player } from "./Player";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   addLabel, clock, deleteLabel, finishLabels, getGame, getTraining, PLAY_NAMES,
@@ -151,7 +152,7 @@ function Labeling({ game, onChange }: { game: Game; onChange: (game: Game) => vo
     <main className="playbook">
       <div className="viewer">
         <h1>{game.name}</h1>
-        <video
+        <Player
           ref={video}
           src={`/api/games/${game.id}/video`}
           controls
@@ -281,7 +282,7 @@ function Review({ game }: { game: Game }) {
     <main className="playbook">
       <div className="viewer">
         <h1>{game.name}</h1>
-        <video
+        <Player
           ref={video}
           src={`/api/games/${game.id}/video`}
           controls

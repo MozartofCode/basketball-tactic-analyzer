@@ -135,6 +135,15 @@ button { cursor: pointer; }
 .viewer { position: sticky; top: 5.75rem; }
 .viewer h1 { margin-bottom: 0.75rem; font-size: 1.75rem; overflow-wrap: anywhere; }
 video { display: block; width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 4px; }
+/* A video with a button that makes it fill the window, or the screen where the browser allows */
+.player { position: relative; }
+.grow { position: absolute; top: 0.6rem; left: 0.6rem; display: grid; padding: 0.45rem; background: rgb(0 0 0 / 0.6); border: 0; border-radius: 8px; color: #fff; transition: background 0.2s, transform 0.2s; }
+.grow:hover { background: #000; transform: scale(1.08); }
+.grow:focus-visible { outline-color: #fff; }
+.grow svg { width: 1.35rem; height: 1.35rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.player.big { position: fixed; inset: 0; z-index: 50; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: #000; }
+.player.big video { width: 100%; height: 100%; max-width: none; aspect-ratio: auto; object-fit: contain; border-radius: 0; }
+.player.big .grow { top: 1rem; left: 1rem; }
 .now { margin: 1rem 0; }
 .now h2 { font-size: clamp(2.25rem, 4vw, 3.25rem); font-weight: 850; }
 .now span { font-weight: 700; }
@@ -427,7 +436,7 @@ button.second:disabled { opacity: 0.4; cursor: default; }
 .tags select, .tags input { padding: 0.35rem 0.5rem; background: var(--sheet); border: 2px solid var(--line); border-radius: 6px; }
 .tags input { width: 100%; min-width: 7rem; }
 .tags select:hover, .tags input:hover { border-color: var(--faint); }
-.coach video { max-width: 40rem; margin: 0 0 0.5rem; }
+.coach .player:not(.big) { max-width: 40rem; margin: 0 0 0.5rem; }
 .only-print { display: none; }
 @media print {
   .no-print, .site, .coach video { display: none !important; }
@@ -446,3 +455,17 @@ button.second:disabled { opacity: 0.4; cursor: default; }
   .viewer { position: static; scroll-margin-top: 0.5rem; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+
+/* Reports: every team's plays side by side */
+.reports h1 { font-size: clamp(3rem, 9vw, 6rem); font-weight: 850; line-height: 0.9; }
+.reports .segments { margin-bottom: 1rem; }
+.reports tbody th a { display: flex; align-items: center; gap: 0.6rem; white-space: nowrap; }
+.reports .badge { flex: none; width: 1.75rem; }
+.reports td a { position: relative; display: block; margin: -0.6rem -0.9rem; padding: 0.6rem 0.9rem; font-weight: 650; }
+.reports td a:hover { background: var(--board); }
+.reports td i { position: absolute; right: 0.9rem; bottom: 0.3rem; max-width: calc(100% - 1.8rem); height: 3px; border-radius: 2px; }
+.reports td.none { color: var(--line); }
+.reports .note { margin-top: 1rem; }
+.sort { padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
+.sort:hover { text-decoration: underline; }
+th[aria-sort] .sort::after { content: " ↓"; }

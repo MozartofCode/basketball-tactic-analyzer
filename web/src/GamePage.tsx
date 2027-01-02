@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { clock, getGame, PLAY_NAMES, sharePlay, type Game, type Play } from "./api";
 import { Diagram } from "./Diagram";
+import { Player } from "./Player";
 
 export function GamePage({ id }: { id: string }) {
   const [game, setGame] = useState<Game | null>(null);
@@ -129,8 +130,8 @@ function Playbook({ game }: { game: Game }) {
     <main className="playbook">
       <div className="viewer" ref={viewer}>
         <h1>{game.name}</h1>
-        <video
-          key={chosen.id}
+        <Player
+          clip={chosen.id}
           ref={video}
           src={`/api/plays/${chosen.id}/clip`}
           controls
