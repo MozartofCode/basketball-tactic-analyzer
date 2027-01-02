@@ -32,6 +32,7 @@ from tactics.perception.detect import Objects
 PART_BYTES = 4_000_000  # Vercel refuses a request over 4.5 MB, so a video arrives in parts
 MAX_BYTES, MAX_SECONDS = 150_000_000, 60
 KEEP_SECONDS = 24 * 3600
+BATCH = 2  # frames in memory at once; a 4K frame takes 25 MB, several times over
 ROUND_SECONDS = 180  # Vercel stops a request at 300; this leaves room to load and to save
 # The free plan includes four hours of processor time a month for the whole website. Uploads stop
 # before it runs out, because after that the website would stop as well.
@@ -249,17 +250,14 @@ class Uploads:
         reports: queue.SimpleQueue = queue.SimpleQueue()
 
         def run():
-            folder = self.scratch / game
+            folder, status = self.scratch / game, "stopped"
             try:
                 self._round(game, folder, lambda p: reports.put({"status": "running", "progress": p}))
                 status = (self.read(game) or {"status": "gone"})["status"]
-                reports.put({"status": "more" if status == "queued" else status})
-            except Exception:
-                reports.put({"status": "stopped"})
-                raise
             finally:
                 shutil.rmtree(folder, ignore_errors=True)
-                self.working.release()
+                self.working.release()  # before the last report, which brings the next request
+                reports.put({"status": "more" if status == "queued" else status})
 
         # The store signs in with the visitor's request, which a new thread doesn't know about.
         threading.Thread(target=contextvars.copy_context().run, args=(run,), daemon=True).start()
@@ -325,7 +323,7 @@ class Uploads:
         """Run the detectors from where the last round stopped. True when no frames are left."""
         objects, court, _ = self.models
         known, at = len(seen.objects), 0
-        for _, frames in pipeline.read_batches(source, stride, 4):
+        for _, frames in pipeline.read_batches(source, stride, BATCH):
             new = frames[max(0, known - at) :]
             at += len(frames)
             if not new:
@@ -341,12 +339,12 @@ class Uploads:
         from tactics.perception.highlight import write_highlights
         from tactics.plays.playbook import playbook
 
-        result = pipeline.analyze(source, replay(seen.objects), replay(seen.court))
+        result = pipeline.analyze(source, replay(seen.objects), replay(seen.court), batch=BATCH)
         report(0.92)
         plays = playbook(result.tracks, self.models[2])
         clips = write_highlights(
             source, result, plays, source.parent / "clips",
-            progress=lambda p: report(0.92 + 0.07 * p),
+            progress=lambda p: report(0.92 + 0.07 * p), small=True,
         )  # fmt: skip
         for team, crop in result.jerseys.items():
             ok, picture = cv2.imencode(".jpg", cv2.cvtColor(crop, cv2.COLOR_RGB2BGR))

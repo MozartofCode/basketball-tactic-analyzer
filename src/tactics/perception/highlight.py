@@ -32,12 +32,13 @@ def clip_start(play: dict) -> float:
 
 def write_highlights(
     video: Path, analysis: Analysis, plays: list[dict], folder: Path,
-    progress: Callable[[float], None] | None = None,
+    progress: Callable[[float], None] | None = None, small: bool = False,
 ) -> list[Path | None]:  # fmt: skip
     """One annotated clip per play, starting and ending a second around it.
 
     Each clip reads only its own few seconds of the video, and several are written at once. A play
-    whose frames can't be read gets None instead of a clip that would not play.
+    whose frames can't be read gets None instead of a clip that would not play. `small` is for a
+    computer with little memory: one clip at a time, and ffmpeg keeps fewer pictures around.
     """
     fps, _ = video_info(video)
     step = max(1, round(fps / OUTPUT_FPS))
@@ -56,7 +57,7 @@ def write_highlights(
         path = folder / f"{i:02d}_{play['play']}_team{play['team'] + 1}.mp4"
         first, last = round(clip_start(play) * fps), int(min(play["end"] + MARGIN_SECONDS, end) * fps)
         artist, count = _Artist(analysis, [play]), (last - first) // step + 1
-        reader, encoder = _reader(video, first, fps, step, count), None
+        reader, encoder = _reader(video, first, fps, step, count, small), None
         try:
             for k in range(count):
                 if stop.is_set():
@@ -68,7 +69,7 @@ def write_highlights(
                 picture = artist.draw(frame, (first + k * step) / fps)
                 if encoder is None:
                     size = (picture.shape[1], picture.shape[0])
-                    encoder = _encoder(video, path, size, fps / step, first / fps)
+                    encoder = _encoder(video, path, size, fps / step, first / fps, small)
                 encoder.stdin.write(picture.tobytes())
             if encoder:
                 encoder.stdin.close()
@@ -82,7 +83,7 @@ def write_highlights(
         return path if encoder else None
 
     clips = []
-    with ThreadPoolExecutor(WRITERS) as pool:
+    with ThreadPoolExecutor(1 if small else WRITERS) as pool:
         try:
             for path in pool.map(write, enumerate(plays, 1)):
                 clips.append(path)
@@ -224,9 +225,11 @@ def _dashes(canvas, a, b, dash: int = 12):
         cv2.line(canvas, points[i], points[i + 1], PAPER, 3, cv2.LINE_AA)
 
 
-def _reader(video: Path, first: int, fps: float, step: int, count: int) -> subprocess.Popen:
+def _reader(
+    video: Path, first: int, fps: float, step: int, count: int, small: bool
+) -> subprocess.Popen:
     """Every `step`-th frame from source frame `first` on, as raw pictures."""
-    command = ["ffmpeg", "-loglevel", "error"]
+    command = ["ffmpeg", "-loglevel", "error"] + (["-threads", "1"] if small else [])
     if first:
         command += ["-ss", f"{(first - 0.5) / fps:.6f}"]  # the first frame at or after this time
     command += ["-i", str(video), "-map", "0:v:0", "-vf", f"select=not(mod(n\\,{step}))"]
@@ -235,11 +238,12 @@ def _reader(video: Path, first: int, fps: float, step: int, count: int) -> subpr
     return subprocess.Popen(command, stdout=subprocess.PIPE)
 
 
-def _encoder(video: Path, output: Path, size, rate: float, start: float):
+def _encoder(video: Path, output: Path, size, rate: float, start: float, small: bool):
     command = ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24"]
     command += ["-s", f"{size[0]}x{size[1]}", "-r", f"{rate:.4f}", "-i", "-"]
     # Keep the broadcast sound when there is any.
     command += ["-ss", f"{start:.3f}", "-i", str(video), "-map", "0:v", "-map", "1:a?", "-shortest"]
     command += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p"]
+    command += ["-threads", "1"] if small else []
     command += ["-c:a", "aac", "-movflags", "+faststart", str(output)]
     return subprocess.Popen(command, stdin=subprocess.PIPE)

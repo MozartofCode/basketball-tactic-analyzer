@@ -65,7 +65,9 @@ videos, a visitor's own video is only on its own page, and it can be up to 60 se
 The free plan has one slow processor and no graphics chip, and stops every request after five
 minutes, so the analysis runs in rounds of three minutes that save what they saw
 (`src/tactics/api/online.py`). In a container with the same limits, one second of video took about
-16 seconds. The website stops taking videos at about 10 minutes of film a month, before the plan's
+16 seconds. Without a graphics chip the numbers round a little differently, so a few plays differ from
+the same video on a Mac. On the 11 games a person checked, it found 11 of 33 plays and 11 of its 17
+reports were right (on a Mac: 12 of 33, and 12 of 22). The website stops taking videos at about 10 minutes of film a month, before the plan's
 free processor time runs out.
 
 After adding example videos or checking test videos on your own computer, run
