@@ -315,14 +315,14 @@ function Defended({ team, examples }: { team: Team; examples: Game[] }) {
     .flatMap((g) => g.plays!.filter((p) => p.team === (g.team0 === team.code ? 1 : 0)));
   const screens = faced.filter((p) => p.play === "pick_and_roll");
   if (faced.length === 0) return null;
-  const bars = (from: typeof faced, kind: "scheme" | "coverage", reads: (string | null)[]) => (
+  const bars = (from: typeof faced, kind: "scheme" | "coverage", reads: string[]) => (
     <ul className="bars">
       {reads.map((read) => {
-        const count = from.filter((p) => (p[kind] ?? null) === read).length;
+        const count = from.filter((p) => p[kind] === read).length;
         return (
-          <li key={read ?? "unclear"}>
+          <li key={read}>
             <span>{readName(read)}</span>
-            <i><b style={{ width: `${(count / Math.max(from.length, 1)) * 100}%`, background: READ_COLORS[read ?? "unclear"] }} /></i>
+            <i><b style={{ width: `${(count / Math.max(from.length, 1)) * 100}%`, background: READ_COLORS[read] }} /></i>
             <strong>{count}</strong>
           </li>
         );
@@ -335,12 +335,12 @@ function Defended({ team, examples }: { team: Team; examples: Game[] }) {
       <div className="panels">
         <div className="panel">
           <h3>Man or Zone</h3>
-          {bars(faced, "scheme", ["man", "zone", null])}
+          {bars(faced, "scheme", ["man", "zone"])}
         </div>
         {screens.length > 0 && (
           <div className="panel">
             <h3>Pick and Roll Coverage</h3>
-            {bars(screens, "coverage", ["drop", "switch", "trap", null])}
+            {bars(screens, "coverage", ["drop", "switch"])}
           </div>
         )}
       </div>

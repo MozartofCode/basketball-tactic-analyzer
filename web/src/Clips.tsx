@@ -3,7 +3,7 @@ import { clock, PLAY_NAMES, type Found } from "./api";
 import { Diagram } from "./Diagram";
 import { Player } from "./Player";
 
-const READS: Record<string, string> = { man: "Man to man", zone: "Zone", switch: "Switch", drop: "Drop", trap: "Trap" };
+const READS: Record<string, string> = { man: "Man to man", zone: "Zone", switch: "Switch", drop: "Drop" };
 export const readName = (read: string | null) =>
   read ? (READS[read] ?? read[0].toUpperCase() + read.slice(1)) : "Unclear";
 

@@ -268,7 +268,7 @@ def test_ask_and_defense(client):
     ranked = ask("Which team runs the most isolations?")
     assert ranked["table"] == [{"label": "Magic", "count": 1}] and "Magic" in ranked["answer"]
     assert ask("What does Orlando run most?")["table"] == [{"label": "Isolation", "count": 1}]
-    assert ask("How are isolations defended?")["table"] == [{"label": "Unclear", "count": 1}]
+    assert ask("How are isolations defended?")["table"] == []  # unclear reads are not listed
     assert ask("isolations from the left")["plays"] == []
     assert ask("isolatons by the magc")["understood"] == ["Play: isolation", "Offense: Magic"]  # typos
     assert ask("isolations in Knicks at Magic")["understood"] == ["Play: isolation", "Video: Knicks at Magic"]

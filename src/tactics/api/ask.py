@@ -43,11 +43,11 @@ PLAY_WORDS = [
     ("isolation", r"\biso(?:s|lations?)?\b|one[ -]on[ -]one|1[ -]on[ -]1"),
     ("post_up", r"post[ -]?ups?|\bpost(?:s|ing)?\b|back(?:ing|s)?[ -]?downs?"),
 ]  # fmt: skip
-COVERAGE_WORDS = [("switch", r"switch\w*"), ("drop", r"drop\w*"), ("trap", r"trap\w*|blitz\w*|double\w*")]
+COVERAGE_WORDS = [("switch", r"switch\w*"), ("drop", r"drop\w*")]
 SCHEME_WORDS = [("zone", r"zones?\b"), ("man", r"man[ -]to[ -]man|\bman\b(?: defen[cs]e)?")]
 SIDE_WORDS = [("left", r"left"), ("right", r"right"), ("middle", r"middle|cent(?:er|re)|top of the key")]
-DEFENDING = r"(?:'s)?\s+(?:defen|guard|cover|switch|trap|blitz|drop|play(?:s|ed)? (?:a )?(?:zone|man))"
-LABELS = {"switch": "Switch", "drop": "Drop", "trap": "Trap", "man": "Man to man", "zone": "Zone",
+DEFENDING = r"(?:'s)?\s+(?:defen|guard|cover|switch|drop|play(?:s|ed)? (?:a )?(?:zone|man))"
+LABELS = {"switch": "Switch", "drop": "Drop", "man": "Man to man", "zone": "Zone",
           None: "Unclear"}  # fmt: skip
 EXAMPLES = [
     "Which team runs the most pick and rolls?",
@@ -60,8 +60,7 @@ EXAMPLES = [
 # Words a question is likely to use, so that a misspelled one can be put right.
 VOCABULARY = [
     "pick", "roll", "rolls", "screen", "screens", "handoff", "handoffs", "isolation", "isolations",
-    "post", "posts", "ball", "switch", "switches", "switched", "drop", "drops", "dropped", "trap",
-    "traps", "trapped", "blitz", "zone", "defense", "defend", "defended", "defends", "guard",
+    "post", "posts", "ball", "switch", "switches", "switched", "drop", "drops", "dropped", "zone", "defense", "defend", "defended", "defends", "guard",
     "guards", "cover", "coverage", "against", "versus", "compare", "left", "right", "middle",
     "center", "which", "where", "often", "percent", "share", "most", "least", "fewest", "common",
     "favorite", "clearest", "longest", "shortest", "many",
@@ -255,14 +254,14 @@ def answer(question: str, plays: list[dict]) -> dict:
         ranked = sorted(
             count.items(), key=lambda item: (item[0] == "Unclear", item[1] if least else -item[1], item[0])
         )
-        table = [{"label": label, "count": n} for label, n in ranked[:10]]
+        table = [{"label": label, "count": n} for label, n in ranked[:10] if label != "Unclear"]
 
     if not found:
         reply = f"No {things}{detail} in the videos analyzed so far."
     elif group in ("coverage", "scheme"):
         clear = [f"{n} read as {label.lower()}" for label, n in count.most_common() if label != "Unclear"]
         reply = f"Of {counted(len(found))}{detail}, {_names(clear) if clear else 'none could be read'}"
-        reply += f", and {count['Unclear']} were unclear." if count["Unclear"] and clear else "."
+        reply += "."
     elif table:
         tied = [row["label"] for row in table if row["count"] == table[0]["count"]]
         each = f"{table[0]['count']} each" if len(tied) > 1 else str(table[0]["count"])

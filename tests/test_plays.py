@@ -230,6 +230,6 @@ def test_pick_and_roll_coverage():
 
     assert read({5: ([26, 25], [13, 33]), 6: ([20, 27], [9, 27])}) == "drop"
     assert read({5: ([26, 25], [17, 22]), 6: ([25, 29], [13, 33])}) == "switch"
-    assert read({5: ([26, 25], [15, 33]), 6: ([25, 29], [15, 36])}) == "trap"
+    assert read({5: ([26, 25], [15, 33]), 6: ([25, 29], [15, 36])}) is None  # both on the ball
     assert coverage(_drawing(drive)) is None  # no roles drawn
     assert side(_drawing({}, roles=roles)) == "middle"

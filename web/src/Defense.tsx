@@ -2,20 +2,19 @@ import { useEffect, useMemo, useState } from "react";
 import { getDefense, type Found } from "./api";
 import { Clips, readName } from "./Clips";
 
-type Pick = { kind: "scheme" | "coverage"; read: string | null };
+type Pick = { kind: "scheme" | "coverage"; read: string };
 export const READ_COLORS: Record<string, string> = {
-  man: "#17233c", zone: "#c2500c", drop: "#157a4a", switch: "#1a6fb0", trap: "#c93030", unclear: "#8a96a8",
+  man: "#17233c", zone: "#c2500c", drop: "#157a4a", switch: "#1a6fb0",
 };
 const NOTES: Record<string, string> = {
   man: "Defenders travel with the players they guard.",
   zone: "Defenders stay in their areas while attackers cross the floor.",
   drop: "The screener's defender waits below the screen, between the ball and the rim.",
   switch: "The two defenders trade players at the screen.",
-  trap: "Both defenders go to the ball and leave the screener.",
 };
 
 function Reads({ kind, from, reads, pick, setPick }: {
-  kind: Pick["kind"]; from: Found[]; reads: (string | null)[]; pick: Pick | null; setPick: (pick: Pick | null) => void;
+  kind: Pick["kind"]; from: Found[]; reads: string[]; pick: Pick | null; setPick: (pick: Pick | null) => void;
 }) {
   return (
     <ul className="reads">
@@ -23,10 +22,10 @@ function Reads({ kind, from, reads, pick, setPick }: {
         const count = from.filter((p) => p[kind] === read).length;
         const on = pick?.kind === kind && pick.read === read;
         return (
-          <li key={read ?? "unclear"}>
+          <li key={read}>
             <button aria-pressed={on} disabled={count === 0} onClick={() => setPick(on ? null : { kind, read })}>
               <span>{readName(read)}</span>
-              <i><b style={{ width: `${(count / Math.max(from.length, 1)) * 100}%`, background: READ_COLORS[read ?? "unclear"] }} /></i>
+              <i><b style={{ width: `${(count / Math.max(from.length, 1)) * 100}%`, background: READ_COLORS[read] }} /></i>
               <strong>{count}</strong>
             </button>
           </li>
@@ -72,7 +71,6 @@ export function Defense({ team: address }: { team: string }) {
         <div className="top">
           <div>
             <h1>Coverages</h1>
-            <p className="lead">How each play was defended, read from where all ten players moved.</p>
           </div>
           {teams.length > 0 && (
             <select aria-label="Defending team" value={team} onChange={(e) => { setTeam(e.target.value); setPick(null); }}>
@@ -91,18 +89,18 @@ export function Defense({ team: address }: { team: string }) {
           <div className="panels">
             <section className="panel">
               <h2>Man or Zone</h2>
-              <Reads kind="scheme" from={mine} reads={["man", "zone", null]} pick={pick} setPick={setPick} />
+              <Reads kind="scheme" from={mine} reads={["man", "zone"]} pick={pick} setPick={setPick} />
             </section>
             <section className="panel">
               <h2>Pick and Roll Coverage</h2>
-              <Reads kind="coverage" from={screens} reads={["drop", "switch", "trap", null]} pick={pick} setPick={setPick} />
+              <Reads kind="coverage" from={screens} reads={["drop", "switch"]} pick={pick} setPick={setPick} />
             </section>
           </div>
           <section className="panel" aria-live="polite">
             {pick ? (
               <>
                 <h2>{readName(pick.read)} <small>{chosen.length === 1 ? "1 play" : `${chosen.length} plays`}</small></h2>
-                <p className="note">{pick.read ? NOTES[pick.read] : "The players were not seen clearly enough to decide."}</p>
+                <p className="note">{NOTES[pick.read]}</p>
                 <Clips plays={chosen} />
               </>
             ) : (

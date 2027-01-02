@@ -14,8 +14,6 @@ RATE = 5  # diagram points a second
 MIN_POINTS = 8  # a pair seen together for less than this says nothing
 FAR = 8.0  # feet an attacker must travel before following him can show
 MAN, ZONE = 0.30, 0.15  # share of the attackers' travel their defenders copy
-ON_BALL = 5.0  # feet: a defender this close to the ball handler is guarding him
-LEFT = 8.0  # feet: a defender this far from the screener has left him
 SAG = 4.0  # feet the screener's defender stays below the screen in a drop
 
 
@@ -74,7 +72,7 @@ def following(diagram: list[dict]) -> float | None:
 
 
 def coverage(diagram: list[dict]) -> str | None:
-    """How a pick and roll's screen was defended: "switch", "trap" or "drop". None when unclear.
+    """How a pick and roll's screen was defended: "switch" or "drop". None when unclear.
 
     The ball handler's defender and the screener's defender are the ones nearest each in the
     second before the screen. Where those two are one to two seconds after it decides the read.
@@ -111,8 +109,6 @@ def coverage(diagram: list[dict]) -> str | None:
     ball, big = apart(handler, after), apart(screener, after)
     if not np.isfinite([ball[on_ball], ball[on_screener], big[on_ball], big[on_screener]]).all():
         return None
-    if ball[on_ball] < ON_BALL and ball[on_screener] < ON_BALL and big[on_screener] > LEFT:
-        return "trap"  # both defenders on the ball, the screener left alone
     if ball[on_screener] + 2 < ball[on_ball] and big[on_ball] < big[on_screener]:
         return "switch"  # they traded players
     # Drop: the screener's defender waits below the screen, and stays between the ball and the rim.
