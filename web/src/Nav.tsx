@@ -16,7 +16,6 @@ export function Nav({ id }: { id: string | null }) {
         <ul>
           <li><a href="#/" aria-current={here("home")}>Home</a></li>
           <li><a href="#/teams" aria-current={here("teams")}>Teams</a></li>
-          <li><a className="live-link" href="#/live" aria-current={here("live")}><i aria-hidden="true" />Live</a></li>
         </ul>
         <a className="primary" href="#/analyze" aria-current={here("analyze")}>
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 13V3M6 7l4-4 4 4M3 13v4h14v-4" /></svg>

@@ -7,13 +7,10 @@ import multiprocessing
 import shutil
 import subprocess
 import tempfile
-import threading
 import time
 from pathlib import Path
 from typing import Literal
 
-import cv2
-import numpy as np
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
@@ -57,39 +54,8 @@ class Label(BaseModel):
     unsure: bool = False
 
 
-class Spotter:
-    """Finds the players in single pictures of a live game, with its own copy of the detectors."""
-
-    def __init__(self):
-        self.models, self.busy = None, threading.Lock()
-
-    def load(self) -> tuple:
-        from tactics.perception.detect import CourtDetector, ObjectDetector
-
-        players, court = worker.MODELS["players.pth"], worker.MODELS["court.pt"]
-        if not (players.exists() and court.exists()):
-            raise HTTPException(503, "The trained models are missing.")
-        return ObjectDetector(players), CourtDetector(court)
-
-    def __call__(self, picture: bytes) -> dict | None:
-        """None while the picture before this one is still being looked at."""
-        from tactics.perception.pipeline import spot
-
-        if not self.busy.acquire(blocking=False):
-            return None
-        try:
-            frame = cv2.imdecode(np.frombuffer(picture, np.uint8), cv2.IMREAD_COLOR)
-            if frame is None:
-                raise HTTPException(400, "This isn't a picture.")
-            self.models = self.models or self.load()
-            return spot(frame, *self.models)
-        finally:
-            self.busy.release()
-
-
 def create_app(home: Path = Path("data/games"), start_worker: bool = True) -> FastAPI:
     store = Store(home)
-    spotter = Spotter()
 
     @contextlib.asynccontextmanager
     async def lifespan(_app):
@@ -125,7 +91,7 @@ def create_app(home: Path = Path("data/games"), start_worker: bool = True) -> Fa
         return store.examples()
 
     @app.post("/api/games", status_code=201)
-    async def upload(request: Request, name: str, test: bool = False, live: bool = False):
+    async def upload(request: Request, name: str, test: bool = False):
         # Other websites cannot send this content type here without the browser asking first.
         if request.headers.get("content-type") != "application/octet-stream":
             raise HTTPException(415, "Send the video as application/octet-stream.")
@@ -135,7 +101,7 @@ def create_app(home: Path = Path("data/games"), start_worker: bool = True) -> Fa
         game = store.new_id()
         folder = store.folder(game)
         folder.mkdir()
-        source = folder / f"{'recording' if live else 'source'}{suffix}"
+        source = folder / f"source{suffix}"
         try:
             size = 0
             with source.open("wb") as file:
@@ -144,8 +110,6 @@ def create_app(home: Path = Path("data/games"), start_worker: bool = True) -> Fa
                     if size > MAX_BYTES:
                         raise HTTPException(413, "This file is over 3 GB. Trim it and try again.")
                     await run_in_threadpool(file.write, chunk)
-            if live:
-                source = await run_in_threadpool(steady, source)
             try:
                 fps, frames = await run_in_threadpool(video_info, source)
             except VideoError:
@@ -162,18 +126,6 @@ def create_app(home: Path = Path("data/games"), start_worker: bool = True) -> Fa
             shutil.rmtree(folder, ignore_errors=True)
             raise
         return find(game)
-
-    @app.post("/api/live/players")
-    async def live_players(request: Request):
-        """Where the players are in one picture of a game that is being watched live."""
-        if request.headers.get("content-type") != "application/octet-stream":
-            raise HTTPException(415, "Send the picture as application/octet-stream.")
-        picture = await request.body()
-        if len(picture) > 4 * 1024**2:
-            raise HTTPException(413, "This picture is too large.")
-        return await run_in_threadpool(spotter, picture)
-
-    app.state.spotter = spotter
 
     @app.get("/api/games/{game}")
     def read(game: str):
@@ -324,20 +276,6 @@ def create_app(home: Path = Path("data/games"), start_worker: bool = True) -> Fa
     if WEB.exists():
         app.mount("/", StaticFiles(directory=WEB, html=True))
     return app
-
-
-def steady(recording: Path) -> Path:
-    """A browser's recording of a tab has uneven frame timing and no length, so rewrite it as MP4."""
-    source = recording.with_name("source.mp4")
-    command = ["ffmpeg", "-y", "-loglevel", "error", "-i", str(recording), "-an"]
-    command += ["-vf", "fps=30,scale=-2:'min(1080,trunc(ih/2)*2)'", "-c:v", "libx264"]
-    command += ["-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", str(source)]
-    try:
-        subprocess.run(command, check=True, timeout=120)
-    except (OSError, subprocess.SubprocessError):
-        raise HTTPException(400, "The recording of the tab couldn't be read.") from None
-    recording.unlink()
-    return source
 
 
 def remove_old_uploads(store: Store, now: float | None = None) -> None:

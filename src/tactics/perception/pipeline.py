@@ -181,27 +181,6 @@ def analyze(
     return Analysis(tracks, observations, fits, player_of, dict(timings), jerseys)
 
 
-def spot(frame: np.ndarray, objects: Callable, court: Callable) -> dict:
-    """The players in one BGR picture, for boxes drawn over a live game.
-
-    Positions are shares of the picture's width and height. While the court is in view, people
-    standing off it are left out.
-    """
-    seen = objects([cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)])[0]
-    boxes, has_ball = seen.players.xyxy, seen.has_ball
-    fit = fit_court(*court([frame])[0])
-    if fit is not None and len(boxes):
-        inside = on_court(project(fit.image_to_court, _feet(boxes)))
-        boxes, has_ball = boxes[inside], has_ball[inside]
-    size = np.tile(frame.shape[1::-1], 2)
-    return {
-        "court": fit is not None,
-        "players": (boxes / size).round(4).tolist(),
-        "handler": ball_handler(boxes, has_ball, seen.ball),
-        "ball": None if seen.ball is None else (seen.ball / size).round(4).tolist(),
-    }
-
-
 def _feet(boxes: np.ndarray) -> np.ndarray:
     return np.column_stack([(boxes[:, 0] + boxes[:, 2]) / 2, boxes[:, 3]])
 

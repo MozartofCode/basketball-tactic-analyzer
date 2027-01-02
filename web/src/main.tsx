@@ -9,7 +9,6 @@ import { Landing } from "./Landing";
 import { Report } from "./Report";
 import { Credits, Footer, Privacy, Terms } from "./Legal";
 import { LabelPage } from "./LabelPage";
-import { Live } from "./Live";
 import { Nav } from "./Nav";
 import { Teams } from "./Teams";
 import { Training } from "./Training";
@@ -43,7 +42,6 @@ function App() {
 function Page({ id }: { id: string }) {
   if (!id) return <Landing />;
   if (id === "analyze") return <Analyze />;
-  if (id === "live") return <Live />;
   if (id === "teams" || id.startsWith("teams/")) return <Teams code={id.slice("teams/".length)} />;
   if (id === "privacy") return <Privacy />;
   if (id === "terms") return <Terms />;
