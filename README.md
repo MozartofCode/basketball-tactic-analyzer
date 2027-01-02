@@ -4,11 +4,13 @@
 
 Upload basketball broadcast footage. Get the plays each team ran, with a highlighted clip of each.
 
+**Try it: [hoop-lens.vercel.app](https://hoop-lens.vercel.app)**
+
 ![Demo: a video is added, analyzed, and its plays are watched one by one](docs/demo.gif)
 
 [Watch the demo as a video](docs/demo.mp4). It shows the real app analyzing a real NBA clip.
-Broadcast footage can't be published here, so the pictures inside the clips are redrawn from the
-player and court positions the app found. In the app you see the original footage.
+The pictures inside its clips are redrawn from the player and court positions the app found. In the
+app you see the original footage.
 
 It recognizes five plays: pick and roll, handoff, isolation, post-up and off-ball screen.
 
@@ -20,8 +22,8 @@ of the plays it reported were right (19 of 27). The answers it was compared with
 ## Use it
 
 1. Install the tools once: `brew install uv node ffmpeg`
-2. Double-click `start.command`, or run `./start.command`. The first start downloads the trained
-   models (about 135 MB), then the app opens in your browser.
+2. Double-click `start.command`, or run `./start.command`. The first start sets
+   things up, then the app opens in your browser.
 3. Choose a video, wait, and click a play to watch it. Your videos are listed under Analyze a
    video for 24 hours; name the two teams there so the other pages can count their plays.
 4. Press Share on a play for an animated drawing of it, without the footage, to send as a
@@ -57,6 +59,9 @@ The repository can go on [Vercel](https://vercel.com) as it is, on the free plan
    packages, builds the pages and packs in the models and the example clips in `library/`.
 2. To let visitors add videos, open the project's Storage tab, create a Blob store with **private**
    access, connect it to the project and deploy again. Without it, everything else works.
+
+If a deploy stops because the function is over 500 MB, add the environment variable
+`VERCEL_SUPPORT_LARGE_FUNCTIONS` with the value `1` to the project and deploy again.
 
 The public website shows the same pages with these differences: nobody can change the example
 videos, a visitor's own video is only on its own page, and it can be up to 60 seconds and 150 MB.
