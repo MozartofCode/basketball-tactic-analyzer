@@ -7,10 +7,13 @@ import multiprocessing
 import shutil
 import subprocess
 import tempfile
+import threading
 import time
 from pathlib import Path
 from typing import Literal
 
+import cv2
+import numpy as np
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
@@ -54,8 +57,39 @@ class Label(BaseModel):
     unsure: bool = False
 
 
+class Spotter:
+    """Finds the players in single pictures of a live game, with its own copy of the detectors."""
+
+    def __init__(self):
+        self.models, self.busy = None, threading.Lock()
+
+    def load(self) -> tuple:
+        from tactics.perception.detect import CourtDetector, ObjectDetector
+
+        players, court = worker.MODELS["players.pth"], worker.MODELS["court.pt"]
+        if not (players.exists() and court.exists()):
+            raise HTTPException(503, "The trained models are missing.")
+        return ObjectDetector(players), CourtDetector(court)
+
+    def __call__(self, picture: bytes) -> dict | None:
+        """None while the picture before this one is still being looked at."""
+        from tactics.perception.pipeline import spot
+
+        if not self.busy.acquire(blocking=False):
+            return None
+        try:
+            frame = cv2.imdecode(np.frombuffer(picture, np.uint8), cv2.IMREAD_COLOR)
+            if frame is None:
+                raise HTTPException(400, "This isn't a picture.")
+            self.models = self.models or self.load()
+            return spot(frame, *self.models)
+        finally:
+            self.busy.release()
+
+
 def create_app(home: Path = Path("data/games"), start_worker: bool = True) -> FastAPI:
     store = Store(home)
+    spotter = Spotter()
 
     @contextlib.asynccontextmanager
     async def lifespan(_app):
@@ -128,6 +162,18 @@ def create_app(home: Path = Path("data/games"), start_worker: bool = True) -> Fa
             shutil.rmtree(folder, ignore_errors=True)
             raise
         return find(game)
+
+    @app.post("/api/live/players")
+    async def live_players(request: Request):
+        """Where the players are in one picture of a game that is being watched live."""
+        if request.headers.get("content-type") != "application/octet-stream":
+            raise HTTPException(415, "Send the picture as application/octet-stream.")
+        picture = await request.body()
+        if len(picture) > 4 * 1024**2:
+            raise HTTPException(413, "This picture is too large.")
+        return await run_in_threadpool(spotter, picture)
+
+    app.state.spotter = spotter
 
     @app.get("/api/games/{game}")
     def read(game: str):

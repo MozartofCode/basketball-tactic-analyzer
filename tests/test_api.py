@@ -255,3 +255,20 @@ def test_live_recording_becomes_a_steady_video(client, video, tmp_path):  # noqa
     )
     assert "couldn't be read" in broken.json()["detail"]
     assert sorted(p.name for p in tmp_path.iterdir()) == before
+
+
+def test_players_in_a_live_picture(client, video):  # noqa: F811
+    import cv2
+
+    capture = cv2.VideoCapture(str(video))
+    frame = capture.read()[1]
+    capture.release()
+    picture = cv2.imencode(".jpg", frame)[1].tobytes()
+    fakes = Fakes()
+    client.app.state.spotter.models = fakes.objects, fakes.court
+    seen = client.post("/api/live/players", content=picture, headers=BINARY).json()
+    assert seen["court"] and seen["handler"] is not None and len(seen["ball"]) == 4
+    assert 9 <= len(seen["players"]) <= 10
+    assert all(0 <= value <= 1 for box in seen["players"] for value in box)
+    assert client.post("/api/live/players", content=b"x", headers=BINARY).status_code == 400
+    assert client.post("/api/live/players", content=picture).status_code == 415

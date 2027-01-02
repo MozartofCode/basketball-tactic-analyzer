@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { clock, deleteGame, getGame, PLAY_NAMES, PLAY_NOTES, uploadLive, type Play } from "./api";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { clock, deleteGame, getGame, PLAY_NAMES, PLAY_NOTES, spotPlayers, uploadLive, type Play, type Spotted } from "./api";
 import { Diagram } from "./Diagram";
 import { Player } from "./Player";
 import "./live.css";
@@ -22,6 +22,126 @@ function merge(old: Found[], found: Found[]): Found[] {
   return all;
 }
 
+const LOOK_EVERY = 60; // milliseconds, at least, between pictures sent to have their players found
+const LOOK_WIDTH = 960; // pictures are shrunk to this many pixels across
+const DELAY = 250; // the picture is shown this many milliseconds late, so its boxes are ready in time
+const STALE = 350; // boxes found further than this from the picture on show are not drawn on it
+
+function box(pen: CanvasRenderingContext2D, seen: Spotted) {
+  const [w, h] = [pen.canvas.width, pen.canvas.height];
+  pen.lineWidth = Math.max(2, w / 400);
+  pen.lineJoin = "round";
+  pen.shadowColor = "rgb(0 0 0 / 0.6)";
+  pen.shadowBlur = 4;
+  seen.players.forEach(([x1, y1, x2, y2], i) => {
+    pen.strokeStyle = i === seen.handler ? "#ffd21f" : "#fff";
+    pen.strokeRect(x1 * w, y1 * h, (x2 - x1) * w, (y2 - y1) * h);
+  });
+  if (seen.ball) {
+    const [x1, y1, x2, y2] = seen.ball;
+    pen.strokeStyle = "#ff8a1f";
+    pen.beginPath();
+    pen.arc(((x1 + x2) / 2) * w, ((y1 + y2) / 2) * h, Math.max(((x2 - x1) * w) / 2, 6), 0, 2 * Math.PI);
+    pen.stroke();
+  }
+  pen.shadowBlur = 0;
+}
+
+/**
+ * The shared tab, with a box drawn around each player. Several times a second a picture goes to
+ * the app's server, which answers with where the players are. Finding them takes a moment, so
+ * the tab is shown a quarter of a second late: by then the boxes for each picture have arrived,
+ * and they sit on the players instead of trailing them. `onSeen` hears each answer.
+ */
+function Screen({ stream, onSeen }: { stream: MediaStream; onSeen: (seen: Spotted | null) => void }) {
+  const video = useRef<HTMLVideoElement>(null);
+  const shown = useRef<HTMLCanvasElement>(null);
+  const [shape, setShape] = useState("16 / 9");
+
+  useEffect(() => {
+    const [source, canvas] = [video.current!, shown.current!];
+    const pen = canvas.getContext("2d")!;
+    const small = document.createElement("canvas");
+    const reader = small.getContext("2d", { willReadFrequently: true })!;
+    const frames: { at: number; image: ImageBitmap }[] = []; // oldest first
+    let looks: { at: number; seen: Spotted }[] = [];
+    let going = true;
+    let next = 0;
+    let kept = 0;
+    source.srcObject = stream;
+
+    function paint() {
+      if (!going) return;
+      next = requestAnimationFrame(paint);
+      if (!source.videoWidth) return;
+      const now = performance.now();
+      const w = Math.min(LOOK_WIDTH, source.videoWidth);
+      const h = Math.round((w * source.videoHeight) / source.videoWidth);
+      if (now - kept >= 30) {
+        kept = now;
+        createImageBitmap(source, { resizeWidth: w, resizeHeight: h }).then(
+          (image) => (going ? frames.push({ at: now, image }) : image.close()),
+          () => {},
+        );
+      }
+      while (frames.length > 1 && frames[1].at <= now - DELAY) frames.shift()!.image.close();
+      const due = frames[0];
+      if (!due || due.at > now - DELAY) return;
+      if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
+      pen.drawImage(due.image, 0, 0, w, h);
+      const near = looks.reduce<(typeof looks)[0] | null>(
+        (best, look) => (!best || Math.abs(look.at - due.at) < Math.abs(best.at - due.at) ? look : best),
+        null,
+      );
+      if (near && Math.abs(near.at - due.at) < STALE) box(pen, near.seen);
+    }
+
+    async function look() {
+      while (going) {
+        const began = performance.now();
+        const newest = frames[frames.length - 1];
+        if (newest && !document.hidden) {
+          [small.width, small.height] = [newest.image.width, newest.image.height];
+          reader.drawImage(newest.image, 0, 0);
+          const sent = await new Promise<Blob | null>((done) => small.toBlob(done, "image/jpeg", 0.7));
+          const seen = sent && (await spotPlayers(sent).catch(() => undefined));
+          if (!going) return;
+          if (seen === undefined) {
+            onSeen(null); // the server can't look right now, so ask less often
+            await new Promise((done) => setTimeout(done, 3000));
+          } else if (seen) {
+            looks = [...looks.filter((l) => l.at > newest.at - 2000), { at: newest.at, seen }];
+            onSeen(seen);
+          }
+        }
+        await new Promise((done) => setTimeout(done, Math.max(0, LOOK_EVERY - (performance.now() - began))));
+      }
+    }
+
+    paint();
+    look();
+    return () => {
+      going = false;
+      cancelAnimationFrame(next);
+      frames.forEach((f) => f.image.close());
+    };
+  }, [stream, onSeen]);
+
+  return (
+    <div className="live-screen" style={{ aspectRatio: shape }}>
+      <video
+        ref={video}
+        autoPlay
+        muted
+        playsInline
+        aria-hidden="true"
+        onResize={(e) => setShape(`${e.currentTarget.videoWidth} / ${e.currentTarget.videoHeight}`)}
+      />
+      <canvas ref={shown} role="img" aria-label="The tab you are sharing, with a box around each player" />
+    </div>
+  );
+}
+
 /**
  * Follows a game that is playing in another tab. The browser shares the tab's picture, the page
  * records it in short overlapping pieces, and each piece goes through the same analysis as an
@@ -36,6 +156,7 @@ export function Live() {
   const [checked, setChecked] = useState(0);
   const [seconds, setSeconds] = useState(0);
   const [error, setError] = useState("");
+  const [view, setView] = useState("");
   const shared = useRef<MediaStream | null>(null);
   const stop = useRef<() => void>(undefined);
   const here = useRef(true);
@@ -51,6 +172,15 @@ export function Live() {
   useEffect(() => {
     document.title = "Live Analysis | Hoop Lens";
     return () => void (document.title = "Hoop Lens");
+  }, []);
+
+  /** Says in words what the app sees in the live picture, so a quiet feed is never a mystery. */
+  const sees = useCallback((seen: Spotted | null) => {
+    setView(
+      !seen ? ""
+      : seen.players.length === 0 ? "No players in view"
+      : `${seen.players.length} ${seen.players.length === 1 ? "player" : "players"} in view${seen.court ? "" : ", court not in view"}`,
+    );
   }, []);
 
   async function start() {
@@ -142,8 +272,8 @@ export function Live() {
       <main className="home live-intro">
         <h1>Live Analysis</h1>
         <p className="lead">
-          Put a game on in another tab and Hoop Lens follows along. Each play shows up less than a
-          minute after it happens, as a clip with the players boxed and the play drawn.
+          Put a game on in another tab and Hoop Lens follows along. Players are boxed as you
+          watch, and each play shows up less than a minute after it happens, as its own clip.
         </p>
         {can ? (
           <button className="primary big" onClick={start}>
@@ -200,22 +330,14 @@ export function Live() {
         </div>
         {chosen ? (
           <Player clip={chosen.id} src={`/api/plays/${chosen.id}/clip`} controls muted playsInline autoPlay loop preload="auto" />
-        ) : on ? (
-          <video
-            ref={(el) => {
-              if (el && el.srcObject !== shared.current) el.srcObject = shared.current;
-            }}
-            autoPlay
-            muted
-            playsInline
-            aria-label="The tab you are sharing"
-          />
+        ) : on && shared.current ? (
+          <Screen stream={shared.current} onSeen={sees} />
         ) : (
           <p className="screen-off">{plays.length > 0 ? "Choose a play to watch it again." : "No plays were found this time."}</p>
         )}
         <div className="now">
-          <h2>{chosen ? (PLAY_NAMES[chosen.play] ?? chosen.play) : on ? "The Game, as Shared" : "Session Over"}</h2>
-          {chosen && <p>{PLAY_NOTES[chosen.play]}</p>}
+          <h2>{chosen ? (PLAY_NAMES[chosen.play] ?? chosen.play) : on ? "The Game, Live" : "Session Over"}</h2>
+          {chosen ? <p>{PLAY_NOTES[chosen.play]}</p> : on && <p className="view">{view || "Looking for players"}</p>}
           {chosen && on && (
             <p className="share"><button className="second" onClick={() => setChosen(null)}>Back to the live picture</button></p>
           )}
@@ -228,7 +350,10 @@ export function Live() {
         </h3>
         {plays.length === 0 ? (
           <p className="fine">
-            Plays appear here, newest first. Replays, close-ups and ad breaks are skipped.
+            {checked === 0
+              ? "Plays appear here, newest first. Replays, close-ups and ad breaks are skipped."
+              : `Checked ${clock(checked * EVERY + LENGTH - EVERY)} of the game and found no play yet. A play needs a few seconds ` +
+                "of half-court offense in one unbroken shot, so highlight reels that cut every few seconds rarely show one."}
           </p>
         ) : (
           <ul className="feed" aria-live="polite">

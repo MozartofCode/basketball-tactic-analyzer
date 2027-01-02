@@ -17,6 +17,10 @@
 .live-bar .status { flex: 1; min-width: 12rem; color: var(--faint); }
 .live-bar button { padding-block: 0.4rem; }
 .live-bar button.second { padding-block: calc(0.4rem - 2px); }
+.live-screen { position: relative; background: #000; border-radius: 4px; overflow: hidden; }
+.live-screen video { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.live-screen canvas { display: block; width: 100%; height: 100%; }
+.live .now .view { color: var(--faint); font-variant-numeric: tabular-nums; }
 .screen-off { display: grid; place-items: center; aspect-ratio: 16 / 9; padding: 1rem; background: var(--sheet); border: 2px dashed var(--line); border-radius: 4px; color: var(--faint); text-align: center; }
 .live .now p { max-width: 34rem; margin-top: 0.4rem; }
 .live .group .fine { margin-top: 0; }
