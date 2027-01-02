@@ -4,6 +4,7 @@ import asyncio
 import contextlib
 import html
 import multiprocessing
+import re
 import shutil
 import subprocess
 import tempfile
@@ -86,9 +87,11 @@ def create_app(home: Path = Path("data/games"), start_worker: bool = True) -> Fa
             play |= read | {"coverage": play["coverage"] or read["coverage"]}  # a coach's tag wins
         return found
 
-    @app.get("/api/games")
-    def games():
-        return store.games()
+    def visible(play: int) -> dict | None:
+        """The play, unless it is gone or its video is still being labeled blind."""
+        found = store.play(play)
+        game = store.game(found["game"]) if found else None
+        return found if game and not (game["test"] and not game["labeled"]) else None
 
     @app.get("/api/examples")
     def examples():
@@ -179,8 +182,10 @@ def create_app(home: Path = Path("data/games"), start_worker: bool = True) -> Fa
     @app.post("/api/games/{game}/labels", status_code=201)
     def add_label(game: str, label: Label):
         seconds = find(game)["seconds"]
-        if not label.start < label.end or label.start > seconds:
+        if not label.start < label.end:
             raise HTTPException(400, "The end of a play must come after its start.")
+        if label.start > seconds:
+            raise HTTPException(400, "This play starts after the video ends.")
         if store.add_label(game, **label.model_dump()) is None:
             raise HTTPException(409, "The labels for this video are already finished.")
         return find(game)["labels"]
@@ -220,7 +225,7 @@ def create_app(home: Path = Path("data/games"), start_worker: bool = True) -> Fa
 
     @app.get("/api/plays/{play}/clip")
     def clip(play: int):
-        found = store.play(play)
+        found = visible(play)
         path = store.folder(found["game"]) / "clips" / found["clip"] if found else None
         if path is None or not path.exists():
             raise HTTPException(404, "This clip no longer exists.")
@@ -228,10 +233,8 @@ def create_app(home: Path = Path("data/games"), start_worker: bool = True) -> Fa
 
     @app.patch("/api/plays/{play}")
     def tag(play: int, tags: Tags):
-        found = store.play(play)
-        if found is None:
+        if visible(play) is None:
             raise HTTPException(404, "This play no longer exists.")
-        find(found["game"])
         return store.tag(play, **tags.model_dump(exclude_none=True))
 
     @app.get("/api/games/{game}/reel")
@@ -307,8 +310,17 @@ def remove_old_uploads(store: Store, now: float | None = None) -> None:
             shutil.rmtree(store.folder(game), ignore_errors=True)
 
 
+def remove_orphans(store: Store) -> None:
+    """Delete upload folders no video points to, left when the app stopped mid-upload or mid-delete."""
+    known = store.ids()
+    for folder in store.home.iterdir():
+        if folder.is_dir() and re.fullmatch(r"[0-9a-f]{32}", folder.name) and folder.name not in known:
+            shutil.rmtree(folder, ignore_errors=True)
+
+
 async def _keep_worker_alive(store: Store) -> None:
     store.change_running("queued")  # finish what a previous run started
+    remove_orphans(store)  # before any upload can start, so a folder without a video is left over
     spawn = multiprocessing.get_context("spawn")
     process = None
     try:

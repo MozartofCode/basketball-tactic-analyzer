@@ -1,16 +1,132 @@
-import { useEffect, useRef, useState } from "react";
-import { uploadVideo, type Game } from "./api";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  ApiError, changeGame, clock, deleteGame, forgetVideo, getGame, myVideos, rememberVideo, uploadVideo,
+  type Game,
+} from "./api";
+import { Jersey } from "./Jersey";
 
 export function Analyze() {
+  useEffect(() => {
+    document.title = "Analyze a Video | Hoop Lens";
+    return () => void (document.title = "Hoop Lens");
+  }, []);
   return (
     <main className="home analyze">
       <h1>Analyze a Video</h1>
-      <Upload onDone={(game) => (location.hash = `#/${game.id}`)} />
+      <Upload
+        onDone={(game) => {
+          rememberVideo(game.id);
+          location.hash = `#/${game.id}`;
+        }}
+      />
+      <Mine />
     </main>
   );
 }
 
+/** The videos added from this browser: open one again, name its teams, or delete it. */
+function Mine() {
+  const [games, setGames] = useState<Game[] | null>(null);
+  const [error, setError] = useState("");
+  const refresh = useCallback(async () => {
+    const found = await Promise.all(
+      myVideos().map((id) =>
+        getGame(id).catch((e: Error) => {
+          if (e instanceof ApiError && e.status === 404) forgetVideo(id); // deleted, or a day old
+          else setError(e.message);
+          return null;
+        }),
+      ),
+    );
+    setGames(found.filter((g) => g !== null));
+  }, []);
+  const busy = games?.some((g) => g.status === "queued" || g.status === "running");
+  useEffect(() => void refresh(), [refresh]);
+  useEffect(() => {
+    if (!busy) return;
+    const timer = setInterval(refresh, 2000);
+    return () => clearInterval(timer);
+  }, [busy, refresh]);
+
+  async function remove(game: Game) {
+    if (!confirm(`Delete "${game.name}" and its clips? This can't be undone.`)) return;
+    try {
+      await deleteGame(game.id);
+      forgetVideo(game.id);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    refresh();
+  }
+
+  if (!games?.length) return error ? <p className="error" role="alert">{error}</p> : null;
+  return (
+    <section className="mine">
+      <h2>Your Videos</h2>
+      <p className="note">
+        Kept for 24 hours. Name the two teams so Ask the Game and Coverages can count their plays.
+      </p>
+      {error && <p className="error" role="alert">{error}</p>}
+      <ul className="games">
+        {games.map((game) => (
+          <li key={game.id}>
+            <a href={`#/${game.id}`}>
+              <strong>{game.name}</strong>
+              <span>{state(game)}</span>
+            </a>
+            {game.status === "done" && !!game.plays?.length && (
+              <span className="naming">
+                <TeamName game={game} side={0} onError={setError} />
+                <TeamName game={game} side={1} onError={setError} />
+              </span>
+            )}
+            <button className="quiet" onClick={() => remove(game)} aria-label={`Delete ${game.name}`}>
+              Delete
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+const state = (game: Game) =>
+  game.status === "queued" ? "Waiting to be analyzed"
+  : game.status === "running" ? `Analyzing, ${Math.round(game.progress * 100)}%`
+  : game.status === "failed" ? "Couldn't be analyzed"
+  : `${game.plays?.length === 1 ? "1 play" : `${game.plays?.length ?? 0} plays`}, ${clock(game.seconds)}`;
+
+/** One team's name, saved when the box is left. The shirt shows which team it is in the clips. */
+function TeamName({ game, side, onError }: { game: Game; side: 0 | 1; onError: (message: string) => void }) {
+  const field = side === 0 ? "team_a" : "team_b";
+  const [saved, setSaved] = useState(game[field]);
+  function save(box: HTMLInputElement) {
+    const name = box.value.trim();
+    if (!name) box.value = saved; // a team needs a name
+    else if (name !== saved) {
+      changeGame(game.id, { [field]: name }).then(
+        (g) => setSaved(g[field]),
+        (e: Error) => onError(e.message),
+      );
+    }
+  }
+  return (
+    <label>
+      <Jersey game={game.id} side={side} />
+      <input
+        defaultValue={saved}
+        maxLength={40}
+        aria-label={`Name of team ${side + 1} in ${game.name}`}
+        onBlur={(e) => save(e.target)}
+        onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+      />
+    </label>
+  );
+}
+
 const MAX_MINUTES = 15;
+const MAX_BYTES = 3 * 1024 ** 3;
+const TYPES = /\.(mp4|mov|m4v|mkv|webm)$/i;
 
 /** How long a video file is, in seconds; 0 when the browser can't tell, and the server checks instead. */
 function length(file: File): Promise<number> {
@@ -32,6 +148,7 @@ function length(file: File): Promise<number> {
 export function Upload({ test = false, onDone }: { test?: boolean; onDone: (game: Game) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const cancel = useRef<() => void>(undefined);
+  const busy = useRef(false); // set at once, so a second drop can't start a second upload
   const [share, setShare] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [over, setOver] = useState(false);
@@ -43,22 +160,27 @@ export function Upload({ test = false, onDone }: { test?: boolean; onDone: (game
   }, [error]);
 
   async function send(file: File | undefined) {
-    if (!file || share !== null) return;
+    if (!file || busy.current) return;
     setError("");
-    if ((await length(file)) > MAX_MINUTES * 60) {
-      setError(`This video is longer than ${MAX_MINUTES} minutes. Trim it and try again.`);
-      return;
-    }
-    setShare(0);
-    const upload = uploadVideo(file, test, setShare);
-    cancel.current = upload.cancel;
+    // Checked here as well as on the server, which can only refuse a big file by hanging up.
+    if (!TYPES.test(file.name)) return setError("Choose an MP4, MOV, M4V, MKV or WebM video.");
+    if (file.size > MAX_BYTES) return setError("This file is over 3 GB. Trim it and try again.");
+    busy.current = true;
     try {
+      if ((await length(file)) > MAX_MINUTES * 60) {
+        setError(`This video is longer than ${MAX_MINUTES} minutes. Trim it and try again.`);
+        return;
+      }
+      setShare(0);
+      const upload = uploadVideo(file, test, setShare);
+      cancel.current = upload.cancel;
       const game = await upload.done;
       cancel.current = undefined;
-      setShare(null);
       onDone(game);
     } catch (e) {
       if ((e as Error).name !== "AbortError") setError((e as Error).message);
+    } finally {
+      busy.current = false;
       setShare(null);
     }
   }

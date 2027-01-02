@@ -12,6 +12,7 @@ import { Report } from "./Report";
 import { Credits, Footer, Privacy, Terms } from "./Legal";
 import { LabelPage } from "./LabelPage";
 import { Nav } from "./Nav";
+import { NotFound } from "./NotFound";
 import { Teams } from "./Teams";
 import { Training } from "./Training";
 import { Analyze } from "./Videos";
@@ -55,6 +56,7 @@ function Page({ id }: { id: string }) {
   if (id === "training") return <Training />;
   if (id.startsWith("report/")) return <Report id={id.slice("report/".length)} />;
   if (id.startsWith("label/")) return <LabelPage id={id.slice("label/".length)} />;
+  if (!/^[\w-]+$/.test(id)) return <NotFound />; // no video's address looks like this
   return <GamePage id={id} />;
 }
 

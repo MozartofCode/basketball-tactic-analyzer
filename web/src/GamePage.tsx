@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { clock, getGame, PLAY_NAMES, sharePlay, type Game, type Play } from "./api";
+import { ApiError, clock, forgetVideo, getGame, PLAY_NAMES, sharePlay, type Game, type Play } from "./api";
 import { readName } from "./Clips";
 import { Diagram } from "./Diagram";
+import { NotFound } from "./NotFound";
 import { Player } from "./Player";
 
 export function GamePage({ id }: { id: string }) {
   const [game, setGame] = useState<Game | null>(null);
   const [error, setError] = useState("");
-  const waiting = !game || game.status === "queued" || game.status === "running";
+  const [gone, setGone] = useState(false);
+  const waiting = !gone && (!game || game.status === "queued" || game.status === "running");
 
   useEffect(() => {
     if (!waiting) return;
@@ -19,7 +21,13 @@ export function GamePage({ id }: { id: string }) {
           setGame(g);
           setError("");
         },
-        (e: Error) => current && setError(e.message),
+        (e: Error) => {
+          if (!current) return;
+          if (e instanceof ApiError && e.status === 404) {
+            forgetVideo(id);
+            setGone(true); // asking again every second would never bring it back
+          } else setError(e.message);
+        },
       );
     load();
     const timer = setInterval(load, 1000);
@@ -34,6 +42,7 @@ export function GamePage({ id }: { id: string }) {
     return () => void (document.title = "Hoop Lens");
   }, [game]);
 
+  if (gone) return <NotFound video />;
   if (!game) return <main className="narrow">{error && <p className="error" role="alert">{error}</p>}</main>;
   if (game.status === "done" && game.plays!.length > 0) {
     return <Playbook game={game} />;

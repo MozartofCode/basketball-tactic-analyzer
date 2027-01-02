@@ -162,6 +162,12 @@ def _plural(count: int, name: str) -> str:
 
 def answer(question: str, plays: list[dict]) -> dict:
     aliases = _aliases(plays)
+    written = {name.lower(): name for p in plays for name in (p["offense"], p["defense"])}
+
+    def show(name: str) -> str:
+        """A team as its video names it: "76ers", not "76Ers"."""
+        return written.get(name, name.title())
+
     text = _spell(re.sub(r"\s+", " ", question.lower().replace("’", "'")).strip(), aliases)
     offense, defense, video, compared = _teams(text, aliases)
     kinds, rest = _take(text, PLAY_WORDS)
@@ -187,13 +193,20 @@ def answer(question: str, plays: list[dict]) -> dict:
     if how_defended and not kinds and not schemes:
         kinds = ["pick_and_roll"]  # coverage is only read for pick and rolls
 
+    grouped = how_defended or by_team or by_side or by_play  # a count, not a list of clips
     understood = [f"Play: {PLAY_NAMES[k]}" for k in kinds]
-    understood += [f"Video: {' at '.join(n.title() for n in video)}"] if video else []
-    understood += [f"Offense: {name.title()}" for name in sorted(offense)]
-    understood += [f"Defense: {name.title()}" for name in sorted(defense)]
+    understood += [f"Video: {' at '.join(show(n) for n in video)}"] if video else []
+    understood += [f"Offense: {show(name)}" for name in sorted(offense)]
+    understood += [f"Defense: {show(name)}" for name in sorted(defense)]
     understood += [f"Coverage: {c}" for c in coverages] + [f"Defense: {LABELS[s].lower()}" for s in schemes]
     understood += [f"Side: {s}" for s in sides]
-    understood += ["Clearest first"] if best else [f"{length[0].capitalize()} first"] if length else []
+    if not grouped:
+        understood += ["Clearest first"] if best else [f"{length[0].capitalize()} first"] if length else []
+    named = kinds or offense or defense or video or coverages or schemes or sides
+    if not named and re.search(r"\bplayers?\b|\bscorers?\b|\bshooters?\b|\bmvp\b", rest):
+        return {"question": question, "understood": [], "table": None, "plays": [], "examples": EXAMPLES,
+                "answer": "Hoop Lens reads plays and teams, not single players. Ask about a play, a "
+                          "team, a side of the court or a way of defending."}  # fmt: skip
     if not understood and not (by_team or by_play or how_defended or by_side):
         return {"question": question, "understood": [], "table": None, "plays": [], "examples": EXAMPLES,
                 "answer": "That didn't read as a question about plays. Name a play, a team, a side of "
@@ -216,7 +229,7 @@ def answer(question: str, plays: list[dict]) -> dict:
         found.sort(key=lambda p: (p["end"] - p["start"]) * (-1 if length[0] == "longest" else 1))
     if (best or length) and not limit:
         limit = 1 if re.search(r"\b(?:the|a) (?:\w+ )?(?:clearest|best|longest|shortest|quickest)\b", rest) else 5
-    if limit:
+    if limit and not grouped:
         found = found[:limit]
     what = PLAY_NAMES[kinds[0]] if len(kinds) == 1 else "play"
     things = " and ".join(f"{PLAY_NAMES[k]}s" for k in kinds) if kinds else "plays"
@@ -224,12 +237,12 @@ def answer(question: str, plays: list[dict]) -> dict:
     def counted(count: int) -> str:
         return f"{count} {things}" if len(kinds) > 1 else _plural(count, what)
 
-    teams = sorted(n.title() for n in offense)
+    teams = sorted(show(n) for n in offense)
     covered = " defended " + " or ".join("without a switch" if c == "stay" else "with a switch" for c in coverages)
     detail = "".join(
         [f" by the {(' or the ' if compared else ' and the ').join(teams)}" if offense else "",
-         f" against the {' and the '.join(sorted(n.title() for n in defense))}" if defense else "",
-         f" in {' at '.join(n.title() for n in video)} videos" if video else "",
+         f" against the {' and the '.join(sorted(show(n) for n in defense))}" if defense else "",
+         f" in {' at '.join(show(n) for n in video)} videos" if video else "",
          f" from the {' or '.join(sides)}" if sides else "",
          covered if coverages else "",
          f" against {' or '.join(LABELS[s].lower() for s in schemes)} defense" if schemes else ""]
@@ -283,7 +296,7 @@ def answer(question: str, plays: list[dict]) -> dict:
             total = sum(matches(p, kind=False) for p in plays)
             reply = f"{len(found)} of {_plural(total, 'play')}{detail} were {things}"
         reply += f": {round(100 * len(found) / max(total, 1))}%."
-    elif best or length:
+    elif (best or length) and not grouped:
         order = "clearest" if best else length[0]
         reply = f"The {order} {what}{detail}." if len(found) == 1 else f"The {len(found)} {order} {things}{detail}."
     else:

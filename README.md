@@ -18,7 +18,8 @@ of the plays it reported were right (19 of 27). The answers it was compared with
 
 1. Install the tools once: `brew install uv node ffmpeg`
 2. Double-click `start.command`, or run `./start.command`. The app opens in your browser.
-3. Choose a video, wait, and click a play to watch it.
+3. Choose a video, wait, and click a play to watch it. Your videos are listed under Analyze a
+   video for 24 hours; name the two teams there so the other pages can count their plays.
 4. Press Share on a play for an animated drawing of it, without the footage, to send as a
    link or download as a video. Under the plays, a short summary counts what each team ran.
 5. Open the coach report from that summary: play mix, where plays start, a guess at how each

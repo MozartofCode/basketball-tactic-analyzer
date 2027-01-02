@@ -36,12 +36,15 @@ CREATE TABLE IF NOT EXISTS labels (
     play TEXT NOT NULL, team INTEGER NOT NULL, start REAL NOT NULL, end REAL NOT NULL,
     unsure INTEGER NOT NULL
 );
--- A play someone chose to share: a copy of its drawing, kept after the video is deleted.
+"""
+# A play someone chose to share: a copy of its drawing, kept after the video is deleted. SQLite
+# hands a deleted play's number to a later play, so a card is known by its video as well.
+CARDS = """
 CREATE TABLE IF NOT EXISTS cards (
-    id TEXT PRIMARY KEY, source INTEGER NOT NULL UNIQUE,  -- the play it was copied from
+    id TEXT PRIMARY KEY, source INTEGER NOT NULL, game TEXT NOT NULL,  -- the play it was copied from
     play TEXT NOT NULL, team INTEGER NOT NULL, team_name TEXT NOT NULL, game_name TEXT NOT NULL,
-    start REAL NOT NULL, diagram TEXT NOT NULL, created REAL NOT NULL
-);
+    start REAL NOT NULL, diagram TEXT NOT NULL, created REAL NOT NULL, UNIQUE (game, source)
+)
 """
 
 
@@ -65,6 +68,17 @@ class Store:
                     db.execute(f"ALTER TABLE plays ADD COLUMN {column} TEXT NOT NULL DEFAULT ''")
             if "starred" not in known:
                 db.execute("ALTER TABLE plays ADD COLUMN starred INTEGER NOT NULL DEFAULT 0")
+            known = {row["name"] for row in db.execute("PRAGMA table_info(cards)")}
+            if known and "game" not in known:  # cards from when a play's number was enough
+                db.execute("ALTER TABLE cards RENAME TO cards_old")
+                db.execute(CARDS)
+                db.execute(
+                    "INSERT INTO cards SELECT c.id, c.source, COALESCE((SELECT p.game FROM plays p"
+                    " WHERE p.id = c.source AND p.diagram = c.diagram), ''), c.play, c.team,"
+                    " c.team_name, c.game_name, c.start, c.diagram, c.created FROM cards_old c"
+                )
+                db.execute("DROP TABLE cards_old")
+            db.execute(CARDS)
 
     @contextmanager
     def _open(self) -> Iterator[sqlite3.Connection]:
@@ -197,14 +211,17 @@ class Store:
         """The id of the play's card, made on the first call. None when the play is gone."""
         with self._open() as db:
             db.execute(
-                "INSERT OR IGNORE INTO cards (id, source, play, team, team_name, game_name, start,"
-                " diagram, created) SELECT ?, p.id, p.play, p.team,"
+                "INSERT OR IGNORE INTO cards (id, source, game, play, team, team_name, game_name,"
+                " start, diagram, created) SELECT ?, p.id, p.game, p.play, p.team,"
                 " CASE p.team WHEN 0 THEN g.team_a ELSE g.team_b END, g.name, p.start, p.diagram, ?"
                 " FROM plays p JOIN games g ON g.id = p.game"
                 " WHERE p.id = ? AND NOT (g.test AND NOT g.labeled)",
                 (secrets.token_urlsafe(8), time.time(), play),
             )
-            row = db.execute("SELECT id FROM cards WHERE source = ?", (play,)).fetchone()
+            row = db.execute(
+                "SELECT c.id FROM cards c JOIN plays p ON p.id = c.source AND p.game = c.game"
+                " WHERE p.id = ?", (play,),
+            ).fetchone()  # fmt: skip
             return row["id"] if row else None
 
     def card(self, card: str) -> dict | None:
@@ -214,6 +231,10 @@ class Store:
                 " WHERE id = ?", (card,),
             ).fetchone()  # fmt: skip
             return {**dict(row), "diagram": json.loads(row["diagram"])} if row else None
+
+    def ids(self) -> set[str]:
+        with self._open() as db:
+            return {row["id"] for row in db.execute("SELECT id FROM games")}
 
     def update(self, game: str, **values) -> bool:
         """False when the game has been deleted. Column names come from code, never from users."""

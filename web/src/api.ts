@@ -42,7 +42,7 @@ export type Found = Pick<Play, "id" | "play" | "team" | "start" | "end" | "confi
   offense: string;
   defense: string;
   scheme: "man" | "zone" | null;
-  coverage: "switch" | "drop" | "trap" | null;
+  coverage: "switch" | "stay" | null;
   side: "left" | "middle" | "right" | null;
 };
 
@@ -113,6 +113,13 @@ export type Game = {
 
 const OFFLINE = "The app's server isn't responding. Check that it is still running in the terminal.";
 
+/** A refusal from the server, with its status so a page can tell "gone" from "try again". */
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+
 async function call<T>(path: string, options?: RequestInit): Promise<T> {
   let response: Response;
   try {
@@ -120,7 +127,7 @@ async function call<T>(path: string, options?: RequestInit): Promise<T> {
   } catch {
     throw new Error(OFFLINE);
   }
-  if (!response.ok) throw new Error(problem(await response.text(), response.status));
+  if (!response.ok) throw new ApiError(problem(await response.text(), response.status), response.status);
   return response.status === 204 ? (undefined as T) : response.json();
 }
 
@@ -134,7 +141,6 @@ function problem(body: string, status: number): string {
   return status >= 500 ? OFFLINE : "That didn't work. Check what you entered and try again.";
 }
 
-export const listGames = () => call<Game[]>("/games");
 export const askGame = (question: string) => call<Reply>(`/ask?q=${encodeURIComponent(question)}`);
 export const getDefense = () => call<Found[]>("/defense");
 export const getExamples = () => call<Game[]>("/examples");
@@ -182,6 +188,30 @@ export function uploadVideo(file: File, test: boolean, onProgress: (share: numbe
   });
   return { done, cancel: () => request.abort() };
 }
+
+/**
+ * The videos added from this browser, newest first. Only their ids are kept, and only here: the
+ * server has no list of uploads, so this is how a video is found again after its page is closed.
+ */
+export function myVideos(): string[] {
+  try {
+    const ids: unknown = JSON.parse(localStorage.getItem("videos") ?? "[]");
+    return Array.isArray(ids) ? ids.filter((id) => typeof id === "string") : [];
+  } catch {
+    return []; // storage is off, or holds something else
+  }
+}
+
+function keep(ids: string[]) {
+  try {
+    localStorage.setItem("videos", JSON.stringify(ids.slice(0, 50)));
+  } catch {
+    // storage is off: the list is just not remembered
+  }
+}
+
+export const rememberVideo = (id: string) => keep([id, ...myVideos().filter((v) => v !== id)]);
+export const forgetVideo = (id: string) => keep(myVideos().filter((v) => v !== id));
 
 export const clock = (seconds: number) => {
   const whole = Math.floor(seconds);

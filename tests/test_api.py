@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from tactics.api import worker
 from tactics.api.db import Store
-from tactics.api.main import KEEP_HOURS, create_app, remove_old_uploads
+from tactics.api.main import KEEP_HOURS, create_app, remove_old_uploads, remove_orphans
 from tactics.plays.rules import PLAYS
 from tests.test_pipeline import Fakes, video  # noqa: F401  (video is a fixture)
 
@@ -86,7 +86,7 @@ def test_bad_uploads_leave_nothing_behind(client, tmp_path):
     assert "can't be read" in upload(client, broken).json()["detail"]
     assert "Choose an MP4" in upload(client, broken, "notes.txt").json()["detail"]
     assert client.post("/api/games", params={"name": "a.mp4"}, content=b"x").status_code == 415
-    assert client.get("/api/games").json() == []
+    assert client.store.games() == []
     assert sorted(p.name for p in tmp_path.iterdir()) == before
 
 
@@ -96,7 +96,7 @@ def test_file_names_cannot_escape_the_folder(client, video):  # noqa: F811
 
 
 def test_other_hosts_are_refused(client):
-    assert client.get("/api/games", headers={"host": "evil.example"}).status_code == 400
+    assert client.get("/api/examples", headers={"host": "evil.example"}).status_code == 400
 
 
 def test_video_without_a_court_fails_clearly(client, video):  # noqa: F811
@@ -120,7 +120,7 @@ def test_deleting_during_analysis_cleans_up(client, video):  # noqa: F811
 
     worker.process(client.store, job, (objects, delete_midway, recognize))
     assert not client.store.folder(game["id"]).exists()
-    assert client.get("/api/games").json() == []
+    assert client.store.games() == []
 
 
 def test_jobs_run_in_order_and_survive_a_restart(tmp_path):
@@ -138,9 +138,12 @@ def test_labels_are_made_blind_then_fixed(client, video, monkeypatch):  # noqa: 
     game = upload(client, video, test=True).json()["id"]
     assert client.post(f"/api/games/{game}/labeled").status_code == 409  # not analyzed yet
     worker.process(client.store, client.store.claim(), models())
-    assert client.get("/api/games").json() == []  # kept apart from ordinary videos
+    assert client.store.games() == []  # kept apart from ordinary videos
     hidden = client.get(f"/api/games/{game}").json()
     assert hidden["plays"] == [] and "review" not in hidden
+    (secret,) = client.store.game(game)["plays"]
+    assert client.get(f"/api/plays/{secret['id']}/clip").status_code == 404  # no way around it
+    assert client.patch(f"/api/plays/{secret['id']}", json={"note": "peek"}).status_code == 404
     waiting = client.get("/api/accuracy").json()
     assert waiting["result"] is None and "play_count" not in waiting["games"][0]
     assert client.get(f"/api/games/{game}/video").status_code == 200
@@ -192,7 +195,7 @@ def test_training_games_stay_apart_and_editable(client, video):  # noqa: F811
     (folder / "source.mp4").write_bytes(video.read_bytes())
     client.store.add("a-vs-b", "A at B", "source.mp4", 5, train=True)
     assert client.store.claim() is None  # already tracked, so nothing to analyze
-    assert client.get("/api/games").json() == []
+    assert client.store.games() == []
     assert client.get("/api/accuracy").json()["games"] == []
 
     url = "/api/games/a-vs-b/labels"
@@ -278,4 +281,56 @@ def test_ask_and_defense(client):
     assert ask("the clearest isolation")["answer"] == "The clearest isolation."
     lost = ask("hello there")
     assert lost["plays"] == [] and lost["examples"]
+    players = ask("who is the best player")  # the app knows plays and teams, not players
+    assert players["plays"] == [] and "not single players" in players["answer"]
+    assert ask("which team has the best isolations")["table"] == [{"label": "Magic", "count": 1}]
+
+    client.store.update("g", team_a="76ers", name="76ers at Magic")  # a name that is not Title Case
+    assert ask("76ers vs Magic isolations")["answer"] == "Isolations: Magic 1, 76ers 0."
+    assert ask("isolations against the 76ers")["understood"] == ["Play: isolation", "Defense: 76ers"]
     assert ask("")["examples"] and client.get("/api/ask", params={"q": "x" * 301}).status_code == 400
+
+
+def test_a_reused_play_number_gets_its_own_card(client):
+    """SQLite gives a deleted play's number to the next play, which must not inherit its card."""
+    play = {"play": "handoff", "team": 0, "start": 1.0, "end": 5.0, "confidence": 0.9, "diagram": []}
+    cards = []
+    for game in ("First video", "Second video"):
+        client.store.add(game, game, "source.mp4", 30)
+        client.store.finish(game, [play], [worker.Path("0.mp4")])
+        (found,) = client.store.game(game)["plays"]
+        cards.append(client.post(f"/api/plays/{found['id']}/share").json()["id"])
+        assert client.post(f"/api/plays/{found['id']}/share").json()["id"] == cards[-1]
+        assert found["id"] == 1 and client.store.delete(game)
+    assert cards[0] != cards[1]
+    assert [client.get(f"/api/cards/{c}").json()["game_name"] for c in cards] == ["First video", "Second video"]
+
+
+def test_cards_from_an_older_database_are_kept(tmp_path):
+    import sqlite3
+
+    Store(tmp_path)
+    with sqlite3.connect(tmp_path / "app.db") as db:
+        db.execute("DROP TABLE cards")
+        db.execute(
+            "CREATE TABLE cards (id TEXT PRIMARY KEY, source INTEGER NOT NULL UNIQUE, play TEXT NOT NULL,"
+            " team INTEGER NOT NULL, team_name TEXT NOT NULL, game_name TEXT NOT NULL,"
+            " start REAL NOT NULL, diagram TEXT NOT NULL, created REAL NOT NULL)"
+        )
+        db.execute("INSERT INTO cards VALUES ('old', 1, 'handoff', 0, 'Team 1', 'Gone', 2.0, '[]', 0)")
+    db.close()
+    store = Store(tmp_path)
+    assert store.card("old")["game_name"] == "Gone"
+    store.add("new", "New", "source.mp4", 30)
+    play = {"play": "handoff", "team": 0, "start": 1.0, "end": 5.0, "confidence": 0.9, "diagram": []}
+    store.finish("new", [play], [worker.Path("0.mp4")])
+    assert store.share(1) not in (None, "old")
+
+
+def test_folders_without_a_video_are_removed_at_startup(client):
+    kept, orphan, other = "a" * 32, "b" * 32, "notes"
+    client.store.add(kept, "Kept", "source.mp4", 30)
+    for name in (kept, orphan, other):
+        client.store.folder(name).mkdir()
+    remove_orphans(client.store)
+    assert [client.store.folder(n).exists() for n in (kept, orphan, other)] == [True, False, True]

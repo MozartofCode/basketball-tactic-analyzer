@@ -32,10 +32,16 @@ export function Privacy() {
       <h2>Videos You Add</h2>
       <ul>
         <li>A video you add is sent to the computer that runs the app, so it can be analyzed there.</li>
-        <li>The video and the clips cut from it are deleted automatically 24 hours after you add it.</li>
         <li>
-          There is no list of uploads. A video's page can be opened only with its link, which is long
-          and random. Anyone you give the link to can watch the clips until they are deleted.
+          The video and the clips cut from it are deleted automatically 24 hours after you add it,
+          while the app is running. Videos you add on the Accuracy page to test the app are the
+          exception: they are kept until you delete them there.
+        </li>
+        <li>
+          A video's page has a long, random link, and the list under Your Videos is kept in your own
+          browser, not on the server. But the plays found in your video are counted in Ask the Game
+          and Coverages, and each play shown there links to its video. So anyone who can use this
+          copy of the app can find and watch your clips until they are deleted.
         </li>
         <li>
           If you press Share on a play, a drawing of it gets a link of its own: where the players
@@ -47,7 +53,8 @@ export function Privacy() {
       <h2>What Your Browser Keeps</h2>
       <p>
         No cookies. The team you last looked at is remembered in this browser tab only, and is
-        forgotten when you close it.
+        forgotten when you close it. The links of the videos you added are kept in this browser, so
+        you can find them again under Your Videos; a link is dropped when its video is deleted.
       </p>
       <h2>Other Services</h2>
       <ul>
