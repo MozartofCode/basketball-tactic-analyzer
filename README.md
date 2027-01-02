@@ -28,8 +28,10 @@ of the plays it reported were right (19 of 27). The answers it was compared with
    team (from the BARD dataset, CC BY 4.0). Browse them under Teams.
 
 - **Ask the Game** answers typed questions such as "Which team runs the most pick and rolls?" with a
-  count and the clips behind it. The question is read with word patterns on your computer, not by a
-  language model, so it understands plays, teams, sides of the court and ways of defending.
+  count and the clips behind it. It is free and stays on your computer: the question is read with
+  word patterns, not by a language model. It understands plays, teams, one video ("Knicks at
+  Heat"), sides of the court, ways of defending, comparisons ("Celtics vs Knicks"), shares ("how
+  often"), the clearest or longest examples, and small spelling slips.
 - **Defense** reads how each play was defended from the ten players' paths: man to man or zone, and
   for pick and rolls drop, switch or trap. The limits are set by hand and no coach has checked them.
   On 12 games of NBA position data, where the defense is almost always man to man, it calls 1% of

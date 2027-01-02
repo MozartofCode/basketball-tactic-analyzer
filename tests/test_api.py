@@ -267,6 +267,12 @@ def test_ask_and_defense(client):
     assert ask("What does Orlando run most?")["table"] == [{"label": "Isolation", "count": 1}]
     assert ask("How are isolations defended?")["table"] == [{"label": "Unclear", "count": 1}]
     assert ask("isolations from the left")["plays"] == []
+    assert ask("isolatons by the magc")["understood"] == ["Play: isolation", "Offense: Magic"]  # typos
+    assert ask("isolations in Knicks at Magic")["understood"] == ["Play: isolation", "Video: Knicks at Magic"]
+    assert ask("Magic vs Knicks isolations")["answer"] == "Isolations: Magic 1, Knicks 0."
+    assert ask("How often do the Magic run isolation?")["answer"].endswith("100%.")
+    assert ask("Where do isolations start?")["table"] == [{"label": "Middle", "count": 1}]
+    assert ask("the clearest isolation")["answer"] == "The clearest isolation."
     lost = ask("hello there")
     assert lost["plays"] == [] and lost["examples"]
     assert ask("")["examples"] and client.get("/api/ask", params={"q": "x" * 301}).status_code == 400
