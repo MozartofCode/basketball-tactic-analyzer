@@ -1,6 +1,6 @@
 # Hoop Lens
 
-[![CI](https://github.com/MozartofCode/basketball-tactic-analyzer/actions/workflows/ci.yml/badge.svg)](https://github.com/MozartofCode/basketball-tactic-analyzer/actions/workflows/ci.yml)
+[![CI](https://github.com/MozartofCode/hoop-lens/actions/workflows/ci.yml/badge.svg)](https://github.com/MozartofCode/hoop-lens/actions/workflows/ci.yml)
 
 Upload basketball broadcast footage. Get the plays each team ran, with a highlighted clip of each.
 
@@ -44,7 +44,7 @@ of the plays it reported were right (19 of 27). The answers it was compared with
   two thirds of pick and rolls unclear.
 
 The trained models are published with the project's
-[releases](https://github.com/MozartofCode/basketball-tactic-analyzer/releases) and are fetched on the
+[releases](https://github.com/MozartofCode/hoop-lens/releases) and are fetched on the
 first start; `uv run python scripts/download_models.py` fetches them by hand, or you can
 [train your own](#train-the-models). Use videos you have the right to use, filmed from the main sideline camera, up to 15 minutes.
 A 10-minute video takes just under 2 minutes on an Apple M5 Pro when nothing else is using the

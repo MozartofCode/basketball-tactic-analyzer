@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from "react";
 
-const REPO = "https://github.com/MozartofCode/basketball-tactic-analyzer";
+const REPO = "https://github.com/MozartofCode/hoop-lens";
 const UPDATED = "January 1, 2027";
 
 function Page({ title, children }: { title: string; children: ReactNode }) {

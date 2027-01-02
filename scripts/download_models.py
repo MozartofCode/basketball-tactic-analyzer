@@ -11,7 +11,7 @@ from pathlib import Path
 
 import requests
 
-RELEASE = "https://github.com/MozartofCode/basketball-tactic-analyzer/releases/download/models-v1"
+RELEASE = "https://github.com/MozartofCode/hoop-lens/releases/download/models-v1"
 MODELS = {
     "players.pth": "cafa62c1f8d19015ca3148183202a62d7b0fec4b27e030d95f8b3943c72e0401",
     "court.pt": "c2b16f26e670d7a8e0c216239a5f9058e191c1b8848273adaa2b910e06b2db80",
