@@ -53,29 +53,32 @@ def test_upload_to_clip(client, video, monkeypatch):  # noqa: F811
     named = [p for p in play["diagram"] if p["role"]]
     assert [p["role"] for p in named] == ["Isolation"]
     assert 9 <= len(play["diagram"]) <= 10
-    part = client.get(f"/api/plays/{play['id']}/clip", headers={"range": "bytes=0-99"})
+    at = f"/api/games/{game['id']}/plays/{play['id']}"
+    part = client.get(f"{at}/clip", headers={"range": "bytes=0-99"})
     assert part.status_code == 206 and len(part.content) == 100  # browsers need this to seek
     for team in (0, 1):
         assert client.get(f"/api/games/{game['id']}/jersey/{team}").status_code == 200
 
     renamed = client.patch(f"/api/games/{game['id']}", json={"team_a": " Celtics "}).json()
     assert (renamed["team_a"], renamed["team_b"]) == ("Celtics", "Team 2")
-    tagged = client.patch(f"/api/plays/{play['id']}", json={"outcome": "made3", "starred": True})
-    assert (tagged.json()["outcome"], tagged.json()["starred"], tagged.json()["note"]) == ("made3", 1, "")
-    assert client.patch(f"/api/plays/{play['id']}", json={"outcome": "dunk"}).status_code == 422
-    twice = client.get(f"/api/games/{game['id']}/reel", params={"plays": f"{play['id']},{play['id']}"})
-    assert twice.status_code == 200 and twice.content[4:8] == b"ftyp"
-    assert client.get(f"/api/games/{game['id']}/reel", params={"plays": "0"}).status_code == 404
-    card = client.post(f"/api/plays/{play['id']}/share").json()["id"]
-    assert client.post(f"/api/plays/{play['id']}/share").json()["id"] == card
+    assert client.patch(at, json={"note": "Late switch"}).json()["note"] == "Late switch"
+    assert client.patch(at, json={"note": "x" * 501}).status_code == 422
+    # A play's number alone is easy to guess, so it only answers under its own video's id.
+    guess = f"/api/games/{'0' * 32}/plays/{play['id']}"
+    assert client.get(f"{guess}/clip").status_code == 404
+    assert client.patch(guess, json={"note": "not mine"}).status_code == 404
+    assert client.post(f"{guess}/share").status_code == 404
+    assert client.get(f"/api/plays/{play['id']}/clip").status_code == 404
+    card = client.post(f"{at}/share").json()["id"]
+    assert client.post(f"{at}/share").json()["id"] == card
     assert client.delete(f"/api/games/{game['id']}").status_code == 204
     assert not client.store.folder(game["id"]).exists()
-    assert client.get(f"/api/plays/{play['id']}/clip").status_code == 404
+    assert client.get(f"{at}/clip").status_code == 404
     kept = client.get(f"/api/cards/{card}").json()  # the shared drawing outlives the video
     assert (kept["play"], kept["game_name"]) == ("isolation", "Lakers at Celtics")
     assert kept["team_name"] == ("Celtics", "Team 2")[play["team"]]
     assert kept["diagram"] == play["diagram"] and "from" in kept["diagram"][0]
-    assert client.post(f"/api/plays/{play['id'] + 99}/share").status_code == 404
+    assert client.post(f"/api/games/{game['id']}/plays/{play['id'] + 99}/share").status_code == 404
     assert client.get("/api/cards/nothing").status_code == 404
 
 
@@ -142,8 +145,9 @@ def test_labels_are_made_blind_then_fixed(client, video, monkeypatch):  # noqa: 
     hidden = client.get(f"/api/games/{game}").json()
     assert hidden["plays"] == [] and "review" not in hidden
     (secret,) = client.store.game(game)["plays"]
-    assert client.get(f"/api/plays/{secret['id']}/clip").status_code == 404  # no way around it
-    assert client.patch(f"/api/plays/{secret['id']}", json={"note": "peek"}).status_code == 404
+    peek = f"/api/games/{game}/plays/{secret['id']}"
+    assert client.get(f"{peek}/clip").status_code == 404  # no way around it
+    assert client.patch(peek, json={"note": "peek"}).status_code == 404
     waiting = client.get("/api/accuracy").json()
     assert waiting["result"] is None and "play_count" not in waiting["games"][0]
     assert client.get(f"/api/games/{game}/video").status_code == 200
@@ -299,8 +303,8 @@ def test_a_reused_play_number_gets_its_own_card(client):
         client.store.add(game, game, "source.mp4", 30)
         client.store.finish(game, [play], [worker.Path("0.mp4")])
         (found,) = client.store.game(game)["plays"]
-        cards.append(client.post(f"/api/plays/{found['id']}/share").json()["id"])
-        assert client.post(f"/api/plays/{found['id']}/share").json()["id"] == cards[-1]
+        cards.append(client.post(f"/api/games/{game}/plays/{found['id']}/share").json()["id"])
+        assert client.post(f"/api/games/{game}/plays/{found['id']}/share").json()["id"] == cards[-1]
         assert found["id"] == 1 and client.store.delete(game)
     assert cards[0] != cards[1]
     assert [client.get(f"/api/cards/{c}").json()["game_name"] for c in cards] == ["First video", "Second video"]
@@ -334,3 +338,12 @@ def test_folders_without_a_video_are_removed_at_startup(client):
         client.store.folder(name).mkdir()
     remove_orphans(client.store)
     assert [client.store.folder(n).exists() for n in (kept, orphan, other)] == [True, False, True]
+
+
+def test_a_label_stays_inside_the_video(client):
+    client.store.add("a-vs-b", "A at B", "source.mp4", 5, train=True)
+    url = "/api/games/a-vs-b/labels"
+    label = {"play": "handoff", "team": 0, "start": 4, "end": 99}
+    assert client.post(url, json=label).json()[0]["end"] == 5  # cut off at the last frame
+    assert "after the video ends" in client.post(url, json=label | {"start": 6}).json()["detail"]
+    assert client.post(url, json=label | {"start": 3, "end": 2}).status_code == 400

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { clock, PLAY_NAMES, type Found } from "./api";
+import { clipUrl, clock, PLAY_NAMES, type Found } from "./api";
 import { Diagram } from "./Diagram";
 import { Player } from "./Player";
 
@@ -26,7 +26,7 @@ export function Clips({ plays }: { plays: Found[] }) {
           <Player
             clip={now.id}
             ref={video}
-            src={`/api/plays/${now.id}/clip`}
+            src={clipUrl(now)}
             controls
             muted
             playsInline

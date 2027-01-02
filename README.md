@@ -23,7 +23,7 @@ of the plays it reported were right (19 of 27). The answers it was compared with
 4. Press Share on a play for an animated drawing of it, without the footage, to send as a
    link or download as a video. Under the plays, a short summary counts what each team ran.
 5. Open the coach report from that summary: play mix, where plays start, a guess at how each
-   pick and roll was defended, your own outcomes and notes, and a film session to print or
+   pick and roll was defended, your own notes, and a report to print or
    download.
 6. Optional: `uv run python scripts/add_example_videos.py` adds five example clips for every NBA
    team (from the BARD dataset, CC BY 4.0). Browse them under Teams.

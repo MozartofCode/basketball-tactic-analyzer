@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { PLAY_NAMES, PLAY_NOTES, type Game, type Play } from "./api";
+import { clipUrl, PLAY_NAMES, PLAY_NOTES, type Game, type Play } from "./api";
 import { Count, order, Reveal } from "./motion";
 import { Badge } from "./Badge";
 import { BY_CODE, TEAMS, useExamples } from "./nba";
@@ -92,8 +92,10 @@ function moved(play: Play): number {
 }
 
 /** The five plays the app recognizes, each shown by a real clip that plays by itself, one after another. */
-function Reel({ reel }: { reel: Shown[] }) {
+function Reel({ reel: all }: { reel: Shown[] }) {
   const [at, setAt] = useState(0);
+  const [broken, setBroken] = useState<number[]>([]); // clips that would not load
+  const reel = all.filter((s) => !broken.includes(s.play.id));
   const bar = useRef<HTMLElement>(null);
   const still = useMemo(() => matchMedia("(prefers-reduced-motion: reduce)").matches, []);
   if (reel.length === 0) return <div className="reel"><div className="screen" /></div>;
@@ -104,7 +106,7 @@ function Reel({ reel }: { reel: Shown[] }) {
       <div className="screen">
         <video
           key={shown.play.id}
-          src={`/api/plays/${shown.play.id}/clip`}
+          src={clipUrl(shown.play)}
           autoPlay={!still}
           controls={still}
           muted
@@ -116,7 +118,7 @@ function Reel({ reel }: { reel: Shown[] }) {
             bar.current?.style.setProperty("--p", String(v.duration ? v.currentTime / v.duration : 0));
           }}
           onEnded={() => still || setAt(now + 1)}
-          onError={() => setAt(now + 1)}
+          onError={() => setBroken([...broken, shown.play.id])}
         />
       </div>
       <div className="tabs" role="group" aria-label="Kinds of play the app recognizes">

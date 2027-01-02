@@ -19,6 +19,8 @@ export type Card = {
 
 export type Play = {
   id: number;
+  /** The video it is from. */
+  game: string;
   play: string;
   team: 0 | 1;
   start: number;
@@ -27,17 +29,14 @@ export type Play = {
   diagram: Path[];
   /** How the play was defended, read from the drawing; null when unclear. */
   scheme?: "man" | "zone" | null;
-  /** What a coach adds in the report; empty until they do. */
-  outcome: string;
   /** The coach's tag if there is one, otherwise the app's read; null or empty when unclear. */
   coverage: string | null;
+  /** What a coach adds in the report; empty until they do. */
   note: string;
-  starred: number;
 };
 
 /** A play from any finished video, with its teams named and how it was defended. */
-export type Found = Pick<Play, "id" | "play" | "team" | "start" | "end" | "confidence" | "diagram"> & {
-  game: string;
+export type Found = Pick<Play, "id" | "game" | "play" | "team" | "start" | "end" | "confidence" | "diagram"> & {
   game_name: string;
   offense: string;
   defense: string;
@@ -55,7 +54,12 @@ export type Reply = {
   examples: string[];
 };
 
-export type Tags = Partial<{ outcome: string; coverage: string; note: string; starred: boolean }>;
+export type Tags = Partial<{ note: string }>;
+
+/** Plays are numbered 1, 2, 3, so every address of one goes through its video's long random id. */
+type Ref = Pick<Play, "id" | "game">;
+const at = (play: Ref) => `/games/${play.game}/plays/${play.id}`;
+export const clipUrl = (play: Ref) => `/api${at(play)}/clip`;
 
 export type Label = {
   id: number;
@@ -155,13 +159,13 @@ export const addLabel = (game: string, label: Omit<Label, "id" | "unsure"> & { u
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(label),
   });
-export const tagPlay = (id: number, tags: Tags) =>
-  call<Play>(`/plays/${id}`, {
+export const tagPlay = (play: Ref, tags: Tags) =>
+  call<Play>(at(play), {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(tags),
   });
-export const sharePlay = (id: number) => call<{ id: string }>(`/plays/${id}/share`, { method: "POST" });
+export const sharePlay = (play: Ref) => call<{ id: string }>(`${at(play)}/share`, { method: "POST" });
 export const getCard = (id: string) => call<Card>(`/cards/${id}`);
 export const deleteGame = (id: string) => call<void>(`/games/${id}`, { method: "DELETE" });
 export const changeGame = (id: string, changes: Partial<Game>) =>

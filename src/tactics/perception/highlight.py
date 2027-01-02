@@ -1,6 +1,7 @@
 """Draw the recognized play on the broadcast picture: who is involved and how they moved."""
 
 import subprocess
+import threading
 from bisect import bisect_right
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -32,10 +33,11 @@ def clip_start(play: dict) -> float:
 def write_highlights(
     video: Path, analysis: Analysis, plays: list[dict], folder: Path,
     progress: Callable[[float], None] | None = None,
-) -> list[Path]:  # fmt: skip
+) -> list[Path | None]:  # fmt: skip
     """One annotated clip per play, starting and ending a second around it.
 
-    Each clip reads only its own few seconds of the video, and several are written at once.
+    Each clip reads only its own few seconds of the video, and several are written at once. A play
+    whose frames can't be read gets None instead of a clip that would not play.
     """
     fps, _ = video_info(video)
     step = max(1, round(fps / OUTPUT_FPS))
@@ -45,14 +47,20 @@ def write_highlights(
     capture.release()
     folder.mkdir(parents=True, exist_ok=True)
 
-    def write(item: tuple[int, dict]) -> Path:
+    stop = threading.Event()  # set when the work is called off, so running clips end early
+
+    def write(item: tuple[int, dict]) -> Path | None:
         i, play = item
+        if stop.is_set():
+            return None
         path = folder / f"{i:02d}_{play['play']}_team{play['team'] + 1}.mp4"
         first, last = round(clip_start(play) * fps), int(min(play["end"] + MARGIN_SECONDS, end) * fps)
         artist, count = _Artist(analysis, [play]), (last - first) // step + 1
         reader, encoder = _reader(video, first, fps, step, count), None
         try:
             for k in range(count):
+                if stop.is_set():
+                    return None
                 data = reader.stdout.read(width * height * 3)
                 if len(data) < width * height * 3:
                     break
@@ -71,14 +79,19 @@ def write_highlights(
                 if process:
                     process.kill()
                     process.wait()
-        return path
+        return path if encoder else None
 
     clips = []
     with ThreadPoolExecutor(WRITERS) as pool:
-        for path in pool.map(write, enumerate(plays, 1)):
-            clips.append(path)
-            if progress:
-                progress(len(clips) / len(plays))
+        try:
+            for path in pool.map(write, enumerate(plays, 1)):
+                clips.append(path)
+                if progress:
+                    progress(len(clips) / len(plays))
+        except BaseException:  # the video was deleted, or a clip failed: don't finish the rest
+            stop.set()
+            pool.shutdown(cancel_futures=True)
+            raise
     return clips
 
 

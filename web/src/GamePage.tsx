@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ApiError, clock, forgetVideo, getGame, PLAY_NAMES, sharePlay, type Game, type Play } from "./api";
+import { ApiError, clipUrl, clock, forgetVideo, getGame, PLAY_NAMES, sharePlay, type Game, type Play } from "./api";
 import { readName } from "./Clips";
 import { Diagram } from "./Diagram";
 import { NotFound } from "./NotFound";
@@ -143,7 +143,7 @@ function Playbook({ game }: { game: Game }) {
         <Player
           clip={chosen.id}
           ref={video}
-          src={`/api/plays/${chosen.id}/clip`}
+          src={clipUrl(chosen)}
           controls
           muted
           playsInline
@@ -197,7 +197,7 @@ function Share({ play, game }: { play: Play; game: string }) {
   const [busy, setBusy] = useState(false);
   function share() {
     setBusy(true);
-    sharePlay(play.id).then(
+    sharePlay(play).then(
       ({ id }) => location.assign(`/play/${id}`),
       (e: Error) => {
         setError(e.message);

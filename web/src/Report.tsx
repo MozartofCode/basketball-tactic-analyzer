@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { clock, getGame, PLAY_NAMES, tagPlay, type Game, type Play, type Tags } from "./api";
+import { clipUrl, clock, getGame, PLAY_NAMES, tagPlay, type Game, type Play, type Tags } from "./api";
 import { Court, Diagram, place } from "./Diagram";
 import { Player } from "./Player";
 
@@ -19,7 +19,7 @@ function groups<T>(items: T[], key: (item: T) => string): [string, T[]][] {
   return [...found].sort((a, b) => b[1].length - a[1].length);
 }
 
-/** One game for a coaching staff: what was run, where, and how it went. */
+/** One game for a coaching staff: what was run and where, with room for their notes. */
 export function Report({ id }: { id: string }) {
   const [game, setGame] = useState<Game | null>(null);
   const [error, setError] = useState("");
@@ -73,8 +73,8 @@ export function Report({ id }: { id: string }) {
   function tag(play: Play, tags: Tags) {
     const swap = (next: Play) => setGame((g) => g && { ...g, plays: g.plays!.map((p) => (p.id === next.id ? next : p)) });
     const before = play;
-    swap({ ...play, ...tags, starred: tags.starred === undefined ? play.starred : Number(tags.starred) });
-    tagPlay(play.id, tags).then(
+    swap({ ...play, ...tags });
+    tagPlay(play, tags).then(
       () => setError(""),
       (e: Error) => {
         swap(before);
@@ -155,7 +155,7 @@ export function Report({ id }: { id: string }) {
                 <Player
                   clip={now.id}
                   ref={player}
-                  src={`/api/plays/${now.id}/clip`}
+                  src={clipUrl(now)}
                   controls
                   muted
                   playsInline

@@ -76,7 +76,8 @@ def process(store: Store, game: dict, models: tuple[Callable, Callable, Callable
             source, result, plays, folder / "clips",
             progress=lambda p: report("Cutting clips", 0.8 + 0.2 * p),
         )  # fmt: skip
-        if not store.finish(game["id"], plays, clips):
+        kept = [(play, clip) for play, clip in zip(plays, clips, strict=True) if clip]
+        if not store.finish(game["id"], [p for p, _ in kept], [c for _, c in kept]):
             raise Deleted
     except Deleted:
         shutil.rmtree(folder, ignore_errors=True)

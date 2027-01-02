@@ -106,6 +106,18 @@ def test_video_to_court_positions(video, tmp_path):
     edge = marked[(y1 + y2) // 2, x1 - 3 : x1 + 4]
     assert (np.abs(edge - [0, 215, 255]).sum(axis=1) < 120).any()
 
+    # a play with no frames to read gets no clip, so nothing is listed that would not play
+    late = {**play, "start": 500.0, "end": 501.0}
+    assert write_highlights(video, result, [late], tmp_path / "late") == [None]
+
+    # when the work is called off, the clips still waiting are not written
+    def call_off(share):
+        raise RuntimeError("deleted")
+
+    with pytest.raises(RuntimeError, match="deleted"):
+        write_highlights(video, result, [play] * 16, tmp_path / "off", progress=call_off)
+    assert len(list((tmp_path / "off").glob("*.mp4"))) < 16
+
 
 def test_clear_errors(video, tmp_path):
     broken = tmp_path / "broken.mp4"

@@ -6,8 +6,6 @@ import html
 import multiprocessing
 import re
 import shutil
-import subprocess
-import tempfile
 import time
 from pathlib import Path
 from typing import Literal
@@ -16,7 +14,6 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
-from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
@@ -42,10 +39,7 @@ class Changes(BaseModel):
 class Tags(BaseModel):
     """What a coach adds to a play in the report."""
 
-    outcome: Literal["", "made2", "made3", "missed", "turnover", "foul", "nothing"] | None = None
-    coverage: Literal["", "switch", "drop", "hedge", "trap", "under"] | None = None
     note: str | None = Field(None, max_length=500)
-    starred: bool | None = None
 
 
 class Label(BaseModel):
@@ -87,11 +81,15 @@ def create_app(home: Path = Path("data/games"), start_worker: bool = True) -> Fa
             play |= read | {"coverage": play["coverage"] or read["coverage"]}  # a coach's tag wins
         return found
 
-    def visible(play: int) -> dict | None:
-        """The play, unless it is gone or its video is still being labeled blind."""
-        found = store.play(play)
-        game = store.game(found["game"]) if found else None
-        return found if game and not (game["test"] and not game["labeled"]) else None
+    def visible(game: str, play: int) -> dict:
+        """The play, unless it is gone or its video is still being labeled blind.
+
+        Plays are numbered 1, 2, 3, so a play is only reached through its video's long random id.
+        """
+        found, video = store.play(play), store.game(game)
+        if not found or not video or found["game"] != game or (video["test"] and not video["labeled"]):
+            raise HTTPException(404, "This play no longer exists.")
+        return found
 
     @app.get("/api/examples")
     def examples():
@@ -182,10 +180,11 @@ def create_app(home: Path = Path("data/games"), start_worker: bool = True) -> Fa
     @app.post("/api/games/{game}/labels", status_code=201)
     def add_label(game: str, label: Label):
         seconds = find(game)["seconds"]
+        if label.start >= seconds:
+            raise HTTPException(400, "This play starts after the video ends.")
+        label.end = min(label.end, seconds)  # a player can report a moment past the last frame
         if not label.start < label.end:
             raise HTTPException(400, "The end of a play must come after its start.")
-        if label.start > seconds:
-            raise HTTPException(400, "This play starts after the video ends.")
         if store.add_label(game, **label.model_dump()) is None:
             raise HTTPException(409, "The labels for this video are already finished.")
         return find(game)["labels"]
@@ -223,45 +222,22 @@ def create_app(home: Path = Path("data/games"), start_worker: bool = True) -> Fa
             raise HTTPException(404, "No jersey picture.")
         return FileResponse(path)
 
-    @app.get("/api/plays/{play}/clip")
-    def clip(play: int):
-        found = visible(play)
-        path = store.folder(found["game"]) / "clips" / found["clip"] if found else None
-        if path is None or not path.exists():
+    @app.get("/api/games/{game}/plays/{play}/clip")
+    def clip(game: str, play: int):
+        path = store.folder(game) / "clips" / visible(game, play)["clip"]
+        if not path.exists():
             raise HTTPException(404, "This clip no longer exists.")
         return FileResponse(path, media_type="video/mp4")
 
-    @app.patch("/api/plays/{play}")
-    def tag(play: int, tags: Tags):
-        if visible(play) is None:
-            raise HTTPException(404, "This play no longer exists.")
+    @app.patch("/api/games/{game}/plays/{play}")
+    def tag(game: str, play: int, tags: Tags):
+        visible(game, play)
         return store.tag(play, **tags.model_dump(exclude_none=True))
 
-    @app.get("/api/games/{game}/reel")
-    def reel(game: str, plays: str):
-        """The chosen clips joined into one video, in the order asked for."""
-        found, folder = find(game), store.folder(game) / "clips"
-        clips = {str(p["id"]): folder / p["clip"] for p in found["plays"]}
-        chosen = [clips[i] for i in plays.split(",")[:200] if i in clips and clips[i].exists()]
-        if not chosen:
-            raise HTTPException(404, "None of these clips exist any more.")
-        work = Path(tempfile.mkdtemp())
-        try:
-            (work / "list.txt").write_text("".join(f"file '{c.resolve()}'\n" for c in chosen))
-            command = ["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0"]
-            command += ["-i", "list.txt", "-c", "copy", "-movflags", "+faststart", "reel.mp4"]
-            subprocess.run(command, cwd=work, check=True)
-        except (OSError, subprocess.CalledProcessError):
-            shutil.rmtree(work, ignore_errors=True)
-            raise HTTPException(500, "The clips couldn't be joined into one video.") from None
-        return FileResponse(
-            work / "reel.mp4", media_type="video/mp4", filename=f"{found['name']} clips.mp4",
-            background=BackgroundTask(shutil.rmtree, work, ignore_errors=True),
-        )  # fmt: skip
-
-    @app.post("/api/plays/{play}/share")
-    def share(play: int):
+    @app.post("/api/games/{game}/plays/{play}/share")
+    def share(game: str, play: int):
         """Make the play's card: its drawing without any footage, on a link that can be passed on."""
+        visible(game, play)
         card = store.share(play)
         if card is None:
             raise HTTPException(404, "This play no longer exists.")

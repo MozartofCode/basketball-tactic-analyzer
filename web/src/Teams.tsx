@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { clock, PLAY_NAMES, type Game } from "./api";
+import { clipUrl, clock, PLAY_NAMES, type Game } from "./api";
 import { Badge } from "./Badge";
 import { readName } from "./Clips";
 import { READ_COLORS } from "./Defense";
@@ -271,7 +271,7 @@ function Card({ game, team, only }: { game: Game; team: Team; only: string | nul
           <>
             <Diagram paths={featured.diagram} />
             {live && (
-              <video src={`/api/plays/${featured.id}/clip`} autoPlay muted loop playsInline aria-hidden="true" />
+              <video src={clipUrl(featured)} autoPlay muted loop playsInline aria-hidden="true" />
             )}
             <span className="tag">{PLAY_NAMES[featured.play] ?? featured.play}</span>
           </>
