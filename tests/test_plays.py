@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 
 from tactics.plays.dataset import WINDOW, active, features, mirrored, targets, windows
+from tactics.plays.defense import coverage, scheme, side
 from tactics.plays.evaluate import match, scores
 from tactics.plays.events import decode
 from tactics.plays.possessions import Possession, split_possessions
@@ -197,3 +198,38 @@ def test_video_offense_survives_a_wrong_ball_handler():
     (found,) = split_possessions(tracks(xy, handler), video=True)
     assert found.team == 0
     assert found.seconds == 10
+
+
+def _drawing(moves: dict[int, tuple], frames=40, roles=None, mark=None):
+    """A diagram of SPOTS where the listed slots walk from one point to another."""
+    paths = []
+    for slot, spot in enumerate(SPOTS):
+        a, b = moves.get(slot, (spot, spot))
+        path = {"offense": slot < 5, "role": (roles or {}).get(slot), "points": line(a, b, frames).tolist()}
+        if mark is not None and path["role"] == "Screener":
+            path["mark"] = mark
+        paths.append(path)
+    return paths
+
+
+def test_man_or_zone():
+    cuts = {2: ([8, 47], [8, 27]), 3: ([24, 4], [12, 20])}
+    followed = cuts | {7: ([9, 42], [9, 22]), 8: ([21, 9], [10, 24])}
+    assert scheme(_drawing(followed)) == "man"
+    assert scheme(_drawing(cuts)) == "zone"  # the defenders never leave their spots
+    assert scheme(_drawing({})) is None  # nobody moved, so there is nothing to read
+
+
+def test_pick_and_roll_coverage():
+    roles = {0: "Ball handler", 1: "Screener"}
+    # The handler (guarded by slot 5) comes off a screen at [27, 28]; slot 6 guards the screener.
+    drive = {0: ([30, 25], [14, 34]), 1: ([27, 28], [18, 22])}
+
+    def read(defenders):
+        return coverage(_drawing(drive | defenders, frames=20, roles=roles, mark=5))
+
+    assert read({5: ([26, 25], [13, 33]), 6: ([20, 27], [9, 27])}) == "drop"
+    assert read({5: ([26, 25], [17, 22]), 6: ([25, 29], [13, 33])}) == "switch"
+    assert read({5: ([26, 25], [15, 33]), 6: ([25, 29], [15, 36])}) == "trap"
+    assert coverage(_drawing(drive)) is None  # no roles drawn
+    assert side(_drawing({}, roles=roles)) == "middle"

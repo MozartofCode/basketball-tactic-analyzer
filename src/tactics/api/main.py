@@ -19,7 +19,7 @@ from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from tactics.api import worker
+from tactics.api import ask, worker
 from tactics.api.db import Store
 from tactics.perception.pipeline import VideoError, video_info
 from tactics.plays.accuracy import MIN_GAMES, review, summary
@@ -89,6 +89,21 @@ def create_app(home: Path = Path("data/games"), start_worker: bool = True) -> Fa
     @app.get("/api/examples")
     def examples():
         return store.examples()
+
+    @app.get("/api/ask")
+    def ask_the_game(q: str = ""):
+        """A question in plain words, answered from the plays in every finished video."""
+        if len(q) > 300:
+            raise HTTPException(400, "Ask a shorter question.")
+        if not q.strip():
+            return {"question": "", "understood": [], "answer": "", "table": None, "plays": [],
+                    "examples": ask.EXAMPLES}  # fmt: skip
+        return ask.answer(q, ask.library(store.library()))
+
+    @app.get("/api/defense")
+    def defense():
+        """Every play with how it was defended: man or zone, and the pick and roll coverage."""
+        return ask.library(store.library())
 
     @app.post("/api/games", status_code=201)
     async def upload(request: Request, name: str, test: bool = False):

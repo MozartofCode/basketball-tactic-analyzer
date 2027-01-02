@@ -3,7 +3,9 @@ import "@fontsource-variable/sofia-sans-extra-condensed";
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Accuracy } from "./Accuracy";
+import { Ask } from "./Ask";
 import { CardPage } from "./Card";
+import { Defense } from "./Defense";
 import { GamePage } from "./GamePage";
 import { Landing } from "./Landing";
 import { Report } from "./Report";
@@ -33,7 +35,7 @@ function App() {
   return (
     <>
       <Nav id={card ? null : id} />
-      {card ? <CardPage id={card} /> : <Page key={id.startsWith("teams") ? "teams" : id} id={id} />}
+      {card ? <CardPage id={card} /> : <Page key={id.startsWith("teams") ? "teams" : id.startsWith("ask") ? "ask" : id} id={id} />}
       <Footer />
     </>
   );
@@ -43,6 +45,8 @@ function Page({ id }: { id: string }) {
   if (!id) return <Landing />;
   if (id === "analyze") return <Analyze />;
   if (id === "teams" || id.startsWith("teams/")) return <Teams code={id.slice("teams/".length)} />;
+  if (id === "ask" || id.startsWith("ask/")) return <Ask id={id.slice("ask/".length)} />;
+  if (id === "defense") return <Defense />;
   if (id === "privacy") return <Privacy />;
   if (id === "terms") return <Terms />;
   if (id === "credits") return <Credits />;

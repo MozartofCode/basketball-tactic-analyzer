@@ -27,6 +27,15 @@ of the plays it reported were right (19 of 27). The answers it was compared with
 6. Optional: `uv run python scripts/add_example_videos.py` adds five example clips for every NBA
    team (from the BARD dataset, CC BY 4.0). Browse them under Teams.
 
+- **Ask the Game** answers typed questions such as "Which team runs the most pick and rolls?" with a
+  count and the clips behind it. The question is read with word patterns on your computer, not by a
+  language model, so it understands plays, teams, sides of the court and ways of defending.
+- **Defense** reads how each play was defended from the ten players' paths: man to man or zone, and
+  for pick and rolls drop, switch or trap. The limits are set by hand and no coach has checked them.
+  On 12 games of NBA position data, where the defense is almost always man to man, it calls 1% of
+  plays a zone and leaves 20% unclear. On the example broadcasts it leaves about 40% of plays and
+  two thirds of pick and rolls unclear.
+
 The trained models are not in this repository, so [train them](#train-the-models) before the first
 start. Use videos you have the right to use, filmed from the main sideline camera, up to 15 minutes.
 A 10-minute video takes just under 2 minutes on an Apple M5 Pro when nothing else is using the
@@ -48,7 +57,8 @@ can learn from NBA position data instead of thousands of hand-labelled videos.
 6. Score every 4-second window with a small transformer and merge the scores into plays
    (`plays/model.py`, `events.py`).
 7. Work out who ran the play and draw it on the video (`plays/roles.py`, `perception/highlight.py`).
-8. Serve it: FastAPI and SQLite, one background process that analyzes videos in turn, and a React
+8. Read the defense and answer questions from the stored plays (`plays/defense.py`, `api/ask.py`).
+9. Serve it: FastAPI and SQLite, one background process that analyzes videos in turn, and a React
    page (`api/`, `web/`).
 
 ## Results

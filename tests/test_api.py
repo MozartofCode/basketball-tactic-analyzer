@@ -238,3 +238,35 @@ def test_uploads_are_deleted_after_a_day_but_examples_stay(client):
     assert [g["name"] for g in client.store.games()] == ["shown"]
     assert not client.store.folder("mine").exists()
     assert client.store.folder("shown").exists()
+
+
+def test_ask_and_defense(client):
+    spots = [[30, 25], [8, 3], [8, 47], [24, 4], [24, 46], [26, 25], [9, 8], [9, 42], [21, 9], [21, 41]]
+    drawing = [{"offense": i < 5, "role": "Isolation" if i == 0 else None, "points": [spot] * 12}
+               for i, spot in enumerate(spots)]  # fmt: skip
+    play = {"play": "isolation", "team": 1, "start": 3.0, "end": 7.0, "confidence": 0.9, "diagram": drawing}
+    client.store.add("g", "Knicks at Magic", "source.mp4", 40, example=True, away="nyk", home="orl")
+    client.store.finish("g", [play], [client.store.folder("g") / "clips" / "0.mp4"])
+    client.store.update("g", team0="nyk", team_a="Knicks", team_b="Magic")
+
+    (found,) = client.get("/api/defense").json()
+    assert (found["offense"], found["defense"], found["side"]) == ("Magic", "Knicks", "middle")
+    assert (found["scheme"], found["coverage"]) == (None, None)  # nobody moved
+
+    def ask(question):
+        return client.get("/api/ask", params={"q": question}).json()
+
+    reply = ask("How many isos did Orlando run?")
+    assert reply["understood"] == ["Play: isolation", "Offense: Magic"]
+    assert reply["answer"] == "Found 1 isolation by the Magic." and len(reply["plays"]) == 1
+    assert ask("isolations against the Knicks")["understood"] == ["Play: isolation", "Defense: Knicks"]
+    assert ask("isolations by the Knicks")["plays"] == []
+    assert ask("off-ball screens")["understood"] == ["Play: off-ball screen"]  # not a ball screen
+    ranked = ask("Which team runs the most isolations?")
+    assert ranked["table"] == [{"label": "Magic", "count": 1}] and "Magic" in ranked["answer"]
+    assert ask("What does Orlando run most?")["table"] == [{"label": "Isolation", "count": 1}]
+    assert ask("How are isolations defended?")["table"] == [{"label": "Unclear", "count": 1}]
+    assert ask("isolations from the left")["plays"] == []
+    lost = ask("hello there")
+    assert lost["plays"] == [] and lost["examples"]
+    assert ask("")["examples"] and client.get("/api/ask", params={"q": "x" * 301}).status_code == 400

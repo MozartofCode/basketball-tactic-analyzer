@@ -64,9 +64,10 @@ button { cursor: pointer; }
 @media (max-width: 40rem) {
   .topbar nav { display: flex; justify-content: space-between; gap: 0.4rem; }
   .topbar .brand { padding-right: 0; }
-  .topbar .brand b, .topbar .primary span span { display: none; }
-  .topbar li a { padding-inline: 0.8rem; }
-  .topbar .primary { padding-inline: 0.9rem; }
+  .topbar .brand b, .topbar .primary > span { display: none; }
+  .topbar li a { padding-inline: 0.65rem; }
+  .topbar .roomy { display: none; }
+  .topbar .primary { padding: 0.7rem; }
 }
 
 .home, .narrow { max-width: 60rem; margin: 0 auto; padding: clamp(1.5rem, 5vw, 4rem) clamp(1rem, 3vw, 2rem) 4rem; }
@@ -438,6 +439,33 @@ button.second:disabled { opacity: 0.4; cursor: default; }
 .tags select:hover, .tags input:hover { border-color: var(--faint); }
 .coach .player:not(.big) { max-width: 40rem; margin: 0 0 0.5rem; }
 .only-print { display: none; }
+/* Ask the Game and Defense: a question or a bar chooses plays, shown as clips to watch */
+.ask form { display: flex; gap: 0.5rem; }
+.ask form input { flex: 1; min-width: 0; padding: 0.75rem 1rem; background: var(--sheet); border: 2px solid var(--line); border-radius: 10px; font-size: 1.125rem; }
+.ask form input:hover { border-color: var(--faint); }
+.ask form .primary { border-radius: 10px; }
+.chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.chips button { padding: 0.4rem 0.8rem; background: var(--sheet); border: 2px solid transparent; border-radius: 999px; font-weight: 600; text-align: left; }
+.chips button:hover { border-color: var(--line); }
+.chips span { padding: 0.2rem 0.7rem; background: var(--ink); border-radius: 999px; color: #fff; font-size: 0.9375rem; font-weight: 600; }
+.ask .reply { font: 800 clamp(1.75rem, 3.5vw, 2.5rem)/1.05 var(--title); }
+.coach .bars li { grid-template-columns: 8.5rem 1fr 2rem; }
+.reads { display: grid; gap: 0.35rem; }
+.reads button { width: 100%; display: grid; grid-template-columns: 6.5rem 1fr 2rem; align-items: center; gap: 0.75rem; padding: 0.45rem 0.5rem; background: none; border: 2px solid transparent; border-radius: 8px; text-align: left; font-weight: 600; }
+.reads button:hover:not(:disabled) { border-color: var(--line); }
+.reads button[aria-pressed="true"] { border-color: var(--ink); }
+.reads button:disabled { color: var(--faint); cursor: default; }
+.reads i { height: 0.7rem; background: var(--board); border-radius: 999px; overflow: hidden; }
+.reads b { display: block; height: 100%; border-radius: 999px; }
+.reads strong { text-align: right; font-variant-numeric: tabular-nums; }
+.coach select { padding: 0.5rem 0.75rem; background: var(--sheet); border: 2px solid var(--line); border-radius: 8px; font-weight: 600; }
+.found ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); gap: 0.6rem; }
+.found .clip { display: grid; gap: 0.1rem; text-align: left; line-height: 1.25; }
+.found .clip[aria-pressed="true"] { border-color: var(--ink); }
+.found .clip small { color: var(--faint); font-size: 0.8125rem; }
+.found .caption { margin: 0.5rem 0 1rem; }
+.found .caption a { color: inherit; }
+
 @media print {
   .no-print, .site, .coach video { display: none !important; }
   .only-print { display: inline; }

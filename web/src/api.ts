@@ -32,6 +32,26 @@ export type Play = {
   starred: number;
 };
 
+/** A play from any finished video, with its teams named and how it was defended. */
+export type Found = Pick<Play, "id" | "play" | "team" | "start" | "end" | "confidence" | "diagram"> & {
+  game: string;
+  game_name: string;
+  offense: string;
+  defense: string;
+  scheme: "man" | "zone" | null;
+  coverage: "switch" | "drop" | "trap" | null;
+  side: "left" | "middle" | "right" | null;
+};
+
+export type Reply = {
+  question: string;
+  understood: string[];
+  answer: string;
+  table: { label: string; count: number }[] | null;
+  plays: Found[];
+  examples: string[];
+};
+
 export type Tags = Partial<{ outcome: string; coverage: string; note: string; starred: boolean }>;
 
 export type Label = {
@@ -112,6 +132,8 @@ function problem(body: string, status: number): string {
 }
 
 export const listGames = () => call<Game[]>("/games");
+export const askGame = (question: string) => call<Reply>(`/ask?q=${encodeURIComponent(question)}`);
+export const getDefense = () => call<Found[]>("/defense");
 export const getExamples = () => call<Game[]>("/examples");
 export const getGame = (id: string) => call<Game>(`/games/${id}`);
 export const getAccuracy = () => call<{ games: Game[]; result: Result | null }>("/accuracy");

@@ -121,6 +121,17 @@ class Store:
                 )
             return [{**g, "plays": found.get(g["id"], [])} for g in games]
 
+    def library(self) -> list[dict]:
+        """Every play in the finished videos anyone may see, with the two teams of its video."""
+        with self._open() as db:
+            rows = db.execute(
+                "SELECT p.id, p.game, p.play, p.team, p.start, p.end, p.confidence, p.diagram,"
+                " g.name AS game_name, g.team_a, g.team_b, g.away, g.home, g.team0"
+                " FROM plays p JOIN games g ON g.id = p.game"
+                " WHERE g.status = 'done' AND NOT g.train AND NOT g.test ORDER BY g.name, p.start"
+            )
+            return [{**dict(r), "diagram": json.loads(r["diagram"])} for r in rows]
+
     def training_games(self) -> list[dict]:
         with self._open() as db:
             rows = db.execute(
