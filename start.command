@@ -3,7 +3,7 @@
 cd "$(dirname "$0")" || exit 1
 export PATH="/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$PATH"
 
-if curl -s --max-time 2 http://localhost:8000/api/games >/dev/null; then
+if curl -s --max-time 2 http://localhost:8000/api/examples >/dev/null; then
   echo "The app is already running."
   open http://localhost:8000
   exit
@@ -21,6 +21,10 @@ if [ ! -d web/node_modules ]; then
 fi
 if [ ! -d web/dist ] || [ -n "$(find web/src web/index.html -newer web/dist/index.html 2>/dev/null)" ]; then
   npm --prefix web run --silent build || exit 1
+fi
+if [ ! -f models/players.pth ] || [ ! -f models/court.pt ] || [ ! -f models/plays.pt ]; then
+  echo "Downloading the trained models, about 135 MB. This happens once."
+  uv run python scripts/download_models.py || exit 1
 fi
 echo "Opening http://localhost:8000. Keep this window open while you use the app."
 uv run python -m tactics.api --open

@@ -17,7 +17,10 @@ if __name__ == "__main__":
     args = parser.parse_args()
     missing = [str(p) for p in MODELS.values() if not p.exists()]
     if missing:
-        sys.exit(f"Missing {', '.join(missing)}. See the README for how to train the models.")
+        sys.exit(
+            f"Missing {', '.join(missing)}. Fetch the published models with "
+            "`uv run python scripts/download_models.py`, or see the README to train your own."
+        )
     if shutil.which("ffmpeg") is None:
         sys.exit("ffmpeg is not installed.")
     if not WEB.exists():

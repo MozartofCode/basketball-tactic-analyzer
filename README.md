@@ -1,4 +1,6 @@
-# Basketball Tactic Analyzer
+# Hoop Lens
+
+[![CI](https://github.com/MozartofCode/basketball-tactic-analyzer/actions/workflows/ci.yml/badge.svg)](https://github.com/MozartofCode/basketball-tactic-analyzer/actions/workflows/ci.yml)
 
 Upload basketball broadcast footage. Get the plays each team ran, with a highlighted clip of each.
 
@@ -17,7 +19,8 @@ of the plays it reported were right (19 of 27). The answers it was compared with
 ## Use it
 
 1. Install the tools once: `brew install uv node ffmpeg`
-2. Double-click `start.command`, or run `./start.command`. The app opens in your browser.
+2. Double-click `start.command`, or run `./start.command`. The first start downloads the trained
+   models (about 135 MB), then the app opens in your browser.
 3. Choose a video, wait, and click a play to watch it. Your videos are listed under Analyze a
    video for 24 hours; name the two teams there so the other pages can count their plays.
 4. Press Share on a play for an animated drawing of it, without the footage, to send as a
@@ -40,8 +43,10 @@ of the plays it reported were right (19 of 27). The answers it was compared with
   plays a zone and leaves 20% unclear. On the example broadcasts it leaves about 40% of plays and
   two thirds of pick and rolls unclear.
 
-The trained models are not in this repository, so [train them](#train-the-models) before the first
-start. Use videos you have the right to use, filmed from the main sideline camera, up to 15 minutes.
+The trained models are published with the project's
+[releases](https://github.com/MozartofCode/basketball-tactic-analyzer/releases) and are fetched on the
+first start; `uv run python scripts/download_models.py` fetches them by hand, or you can
+[train your own](#train-the-models). Use videos you have the right to use, filmed from the main sideline camera, up to 15 minutes.
 A 10-minute video takes just under 2 minutes on an Apple M5 Pro when nothing else is using the
 graphics chip, and about 3 minutes when something is. Everything stays on your computer.
 
@@ -160,6 +165,8 @@ The labels behind the result above are in `docs/ai_labels.json`. To repeat it, d
 
 ## Train the models
 
+Only needed to change the models: the app downloads the published ones by itself.
+
 Needs no accounts or API keys. Everything ran on an Apple M5 Pro with 24 GB of memory.
 
 ```bash
@@ -212,11 +219,12 @@ by game.
 
 ## License
 
-AGPL-3.0-or-later, because the court model uses Ultralytics YOLO. Footage, datasets and model
-weights are not included.
+AGPL-3.0-or-later, because the court model uses Ultralytics YOLO. Footage and datasets are not
+included. The trained models are published with the releases, not in the repository; the play
+model was trained on the NBA movement logs above, so treat it as non-commercial too.
 
 ## Privacy and terms
 
 The app has no accounts, cookies or tracking. Uploaded videos are deleted after 24 hours. The
 Privacy, Terms and Credits pages are linked at the bottom of every page (`web/src/Legal.tsx`).
-Tactic Analyzer is not affiliated with the NBA or any team.
+Hoop Lens is not affiliated with the NBA or any team.

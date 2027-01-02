@@ -1,7 +1,7 @@
 [project]
 name = "tactics"
 version = "0.1.0"
-description = "Turns basketball broadcast footage into a playbook of recognized plays"
+description = "Hoop Lens: turns basketball broadcast footage into a playbook of recognized plays"
 readme = "README.md"
 license = "AGPL-3.0-or-later"
 requires-python = ">=3.12,<3.13"
