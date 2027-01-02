@@ -249,6 +249,9 @@ def test_ask_and_defense(client):
     client.store.finish("g", [play], [client.store.folder("g") / "clips" / "0.mp4"])
     client.store.update("g", team0="nyk", team_a="Knicks", team_b="Magic")
 
+    shown = client.get("/api/games/g").json()["plays"][0]  # the game and team pages get the reads too
+    assert (shown["scheme"], shown["coverage"]) == (None, None)
+    assert "scheme" in client.get("/api/examples").json()[0]["plays"][0]
     (found,) = client.get("/api/defense").json()
     assert (found["offense"], found["defense"], found["side"]) == ("Magic", "Knicks", "middle")
     assert (found["scheme"], found["coverage"]) == (None, None)  # nobody moved

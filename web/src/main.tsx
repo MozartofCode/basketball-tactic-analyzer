@@ -35,7 +35,7 @@ function App() {
   return (
     <>
       <Nav id={card ? null : id} />
-      {card ? <CardPage id={card} /> : <Page key={id.startsWith("teams") ? "teams" : id.startsWith("ask") ? "ask" : id} id={id} />}
+      {card ? <CardPage id={card} /> : <Page key={id.startsWith("teams") ? "teams" : id.startsWith("ask") ? "ask" : id.startsWith("coverages") ? "coverages" : id} id={id} />}
       <Footer />
     </>
   );
@@ -46,7 +46,8 @@ function Page({ id }: { id: string }) {
   if (id === "analyze") return <Analyze />;
   if (id === "teams" || id.startsWith("teams/")) return <Teams code={id.slice("teams/".length)} />;
   if (id === "ask" || id.startsWith("ask/")) return <Ask id={id.slice("ask/".length)} />;
-  if (id === "defense") return <Defense />;
+  if (id === "defense") return <Defense team="" />; // the page's old address
+  if (id === "coverages" || id.startsWith("coverages/")) return <Defense team={id.slice("coverages/".length)} />;
   if (id === "privacy") return <Privacy />;
   if (id === "terms") return <Terms />;
   if (id === "credits") return <Credits />;

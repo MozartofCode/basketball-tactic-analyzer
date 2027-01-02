@@ -3,7 +3,7 @@ import { getDefense, type Found } from "./api";
 import { Clips, readName } from "./Clips";
 
 type Pick = { kind: "scheme" | "coverage"; read: string | null };
-const COLORS: Record<string, string> = {
+export const READ_COLORS: Record<string, string> = {
   man: "#17233c", zone: "#c2500c", drop: "#157a4a", switch: "#1a6fb0", trap: "#c93030", unclear: "#8a96a8",
 };
 const NOTES: Record<string, string> = {
@@ -26,7 +26,7 @@ function Reads({ kind, from, reads, pick, setPick }: {
           <li key={read ?? "unclear"}>
             <button aria-pressed={on} disabled={count === 0} onClick={() => setPick(on ? null : { kind, read })}>
               <span>{readName(read)}</span>
-              <i><b style={{ width: `${(count / Math.max(from.length, 1)) * 100}%`, background: COLORS[read ?? "unclear"] }} /></i>
+              <i><b style={{ width: `${(count / Math.max(from.length, 1)) * 100}%`, background: READ_COLORS[read ?? "unclear"] }} /></i>
               <strong>{count}</strong>
             </button>
           </li>
@@ -37,15 +37,21 @@ function Reads({ kind, from, reads, pick, setPick }: {
 }
 
 /** How every play was defended: man or zone, and the coverage of each pick and roll. */
-export function Defense() {
+export function Defense({ team: address }: { team: string }) {
   const [plays, setPlays] = useState<Found[] | null>(null);
   const [error, setError] = useState("");
-  const [team, setTeam] = useState("");
   const [pick, setPick] = useState<Pick | null>(null);
+  let team = "";
+  try {
+    team = decodeURIComponent(address);
+  } catch {
+    // a broken address shows every defense
+  }
+  const setTeam = (name: string) => void (location.hash = name ? `#/coverages/${encodeURIComponent(name)}` : "#/coverages");
 
   useEffect(() => {
     getDefense().then(setPlays, (e: Error) => setError(e.message));
-    document.title = "Defense | Hoop Lens";
+    document.title = "Coverages | Hoop Lens";
     return () => void (document.title = "Hoop Lens");
   }, []);
 
@@ -65,7 +71,7 @@ export function Defense() {
       <header>
         <div className="top">
           <div>
-            <h1>Defense</h1>
+            <h1>Coverages</h1>
             <p className="lead">How each play was defended, read from where all ten players moved.</p>
           </div>
           {teams.length > 0 && (

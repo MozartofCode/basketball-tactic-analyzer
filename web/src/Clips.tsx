@@ -4,7 +4,8 @@ import { Diagram } from "./Diagram";
 import { Player } from "./Player";
 
 const READS: Record<string, string> = { man: "Man to man", zone: "Zone", switch: "Switch", drop: "Drop", trap: "Trap" };
-export const readName = (read: string | null) => (read ? READS[read] : "Unclear");
+export const readName = (read: string | null) =>
+  read ? (READS[read] ?? read[0].toUpperCase() + read.slice(1)) : "Unclear";
 
 /** Plays from any video as clips to watch: the chosen one plays on top, the next follows it. */
 export function Clips({ plays }: { plays: Found[] }) {

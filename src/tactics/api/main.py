@@ -23,6 +23,7 @@ from tactics.api import ask, worker
 from tactics.api.db import Store
 from tactics.perception.pipeline import VideoError, video_info
 from tactics.plays.accuracy import MIN_GAMES, review, summary
+from tactics.plays.defense import read as read_defense
 from tactics.plays.rules import PLAYS
 
 TYPES = {".mp4", ".mov", ".m4v", ".mkv", ".webm"}
@@ -80,6 +81,9 @@ def create_app(home: Path = Path("data/games"), start_worker: bool = True) -> Fa
             found["plays"] = []  # seeing the model's answer would influence the labels
         elif found["test"]:
             found["review"] = review(found["plays"], found["labels"])
+        for play in found["plays"]:
+            read = read_defense(play["play"], play["diagram"])
+            play |= read | {"coverage": play["coverage"] or read["coverage"]}  # a coach's tag wins
         return found
 
     @app.get("/api/games")
@@ -88,7 +92,10 @@ def create_app(home: Path = Path("data/games"), start_worker: bool = True) -> Fa
 
     @app.get("/api/examples")
     def examples():
-        return store.examples()
+        games = store.examples()
+        for play in (p for g in games for p in g["plays"]):
+            play |= read_defense(play["play"], play["diagram"])
+        return games
 
     @app.get("/api/ask")
     def ask_the_game(q: str = ""):

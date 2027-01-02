@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { clock, getGame, PLAY_NAMES, sharePlay, type Game, type Play } from "./api";
+import { readName } from "./Clips";
 import { Diagram } from "./Diagram";
 import { Player } from "./Player";
 
@@ -142,6 +143,12 @@ function Playbook({ game }: { game: Game }) {
         />
         <div className="now" aria-live="polite">
           <h2>{PLAY_NAMES[chosen.play] ?? chosen.play}</h2>
+          {(chosen.scheme || chosen.coverage) && (
+            <p className="defended">
+              Defended{chosen.scheme === "man" ? " man to man" : chosen.scheme === "zone" ? " with a zone" : ""}
+              {chosen.coverage && `${chosen.scheme === "zone" ? " and" : " with"} a ${chosen.coverage}`}
+            </p>
+          )}
           <Share key={chosen.id} play={chosen} game={game.id} />
         </div>
       </div>
@@ -163,6 +170,7 @@ function Playbook({ game }: { game: Game }) {
                     <Diagram paths={p.diagram} />
                     <i className={`bg-${p.team}`} />
                     {clock(p.start)}
+                    {(p.coverage || p.scheme === "zone") && <small className="read">{readName(p.coverage ?? p.scheme!)}</small>}
                   </button>
                 </li>
               ))}

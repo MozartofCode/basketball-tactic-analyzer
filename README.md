@@ -32,8 +32,9 @@ of the plays it reported were right (19 of 27). The answers it was compared with
   word patterns, not by a language model. It understands plays, teams, one video ("Knicks at
   Heat"), sides of the court, ways of defending, comparisons ("Celtics vs Knicks"), shares ("how
   often"), the clearest or longest examples, and small spelling slips.
-- **Defense** reads how each play was defended from the ten players' paths: man to man or zone, and
-  for pick and rolls drop, switch or trap. The limits are set by hand and no coach has checked them.
+- **Coverages** reads how each play was defended from the ten players' paths: man to man or zone,
+  and for pick and rolls drop, switch or trap. The same reads appear as a tag on each clip and as
+  How They Defend on every team page. The limits are set by hand and no coach has checked them.
   On 12 games of NBA position data, where the defense is almost always man to man, it calls 1% of
   plays a zone and leaves 20% unclear. On the example broadcasts it leaves about 40% of plays and
   two thirds of pick and rolls unclear.

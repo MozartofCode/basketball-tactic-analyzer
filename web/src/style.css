@@ -465,6 +465,13 @@ button.second:disabled { opacity: 0.4; cursor: default; }
 .found .clip small { color: var(--faint); font-size: 0.8125rem; }
 .found .caption { margin: 0.5rem 0 1rem; }
 .found .caption a { color: inherit; }
+.defended { margin-top: 0.25rem; color: var(--faint); font-weight: 600; }
+.clip .read { display: inline-block; margin-left: 0.4rem; padding: 0 0.4rem; background: var(--board); border-radius: 999px; font-size: 0.75rem; font-weight: 700; }
+.defended-by { margin-top: 2.5rem; }
+.defended-by h2 { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.5rem 1rem; margin-bottom: 1rem; font-size: 2rem; font-weight: 850; }
+.defended-by h2 a { font: 600 1rem "Sofia Sans Variable", sans-serif; }
+.defended-by h3 { margin-bottom: 1rem; font-size: 1.5rem; }
+.defended-by .bars li { grid-template-columns: 6.5rem 1fr 2rem; }
 
 @media print {
   .no-print, .site, .coach video { display: none !important; }

@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { clock, PLAY_NAMES, type Game } from "./api";
 import { Badge } from "./Badge";
+import { readName } from "./Clips";
+import { READ_COLORS } from "./Defense";
 import { Diagram } from "./Diagram";
 import { order, tilt } from "./motion";
 import { BY_CODE, examplesFor, TEAMS, useExamples, type Team } from "./nba";
@@ -229,6 +231,7 @@ function TeamPage({ team, examples }: { team: Team; examples: Game[] | null }) {
           <li key={game.id} style={order(i)}><Card game={game} team={team} only={only} /></li>
         ))}
       </ul>
+      <Defended team={team} examples={examples ?? []} />
       {examples && games.length === 0 && (
         <p className="note">
           No examples yet. Run <code>uv run python scripts/add_example_videos.py</code> to add them.
@@ -302,5 +305,45 @@ function Card({ game, team, only }: { game: Game; team: Team; only: string | nul
         <span className="go">Open</span>
       </p>
     </a>
+  );
+}
+
+/** How the team defended in its example videos: the plays its opponents ran against it. */
+function Defended({ team, examples }: { team: Team; examples: Game[] }) {
+  const faced = examples
+    .filter((g) => g.team0 && (g.away === team.code || g.home === team.code))
+    .flatMap((g) => g.plays!.filter((p) => p.team === (g.team0 === team.code ? 1 : 0)));
+  const screens = faced.filter((p) => p.play === "pick_and_roll");
+  if (faced.length === 0) return null;
+  const bars = (from: typeof faced, kind: "scheme" | "coverage", reads: (string | null)[]) => (
+    <ul className="bars">
+      {reads.map((read) => {
+        const count = from.filter((p) => (p[kind] ?? null) === read).length;
+        return (
+          <li key={read ?? "unclear"}>
+            <span>{readName(read)}</span>
+            <i><b style={{ width: `${(count / Math.max(from.length, 1)) * 100}%`, background: READ_COLORS[read ?? "unclear"] }} /></i>
+            <strong>{count}</strong>
+          </li>
+        );
+      })}
+    </ul>
+  );
+  return (
+    <section className="defended-by">
+      <h2>How They Defend <a href={`#/coverages/${encodeURIComponent(team.name)}`}>Watch the clips</a></h2>
+      <div className="panels">
+        <div className="panel">
+          <h3>Man or Zone</h3>
+          {bars(faced, "scheme", ["man", "zone", null])}
+        </div>
+        {screens.length > 0 && (
+          <div className="panel">
+            <h3>Pick and Roll Coverage</h3>
+            {bars(screens, "coverage", ["drop", "switch", "trap", null])}
+          </div>
+        )}
+      </div>
+    </section>
   );
 }

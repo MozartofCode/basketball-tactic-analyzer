@@ -25,9 +25,12 @@ export type Play = {
   end: number;
   confidence: number;
   diagram: Path[];
+  /** How the play was defended, read from the drawing; null when unclear. */
+  scheme?: "man" | "zone" | null;
   /** What a coach adds in the report; empty until they do. */
   outcome: string;
-  coverage: string;
+  /** The coach's tag if there is one, otherwise the app's read; null or empty when unclear. */
+  coverage: string | null;
   note: string;
   starred: number;
 };
