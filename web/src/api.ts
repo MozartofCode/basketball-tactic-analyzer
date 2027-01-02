@@ -70,6 +70,9 @@ export type Label = {
   unsure: number;
 };
 
+/** A play someone suggested for a test video, to confirm with a yes or a no. */
+export type Candidate = Pick<Label, "play" | "team" | "start" | "end">;
+
 export type Verdict = {
   play: string;
   team: 0 | 1;
@@ -150,6 +153,7 @@ export const getDefense = () => call<Found[]>("/defense");
 export const getExamples = () => call<Game[]>("/examples");
 export const getGame = (id: string) => call<Game>(`/games/${id}`);
 export const getAccuracy = () => call<{ games: Game[]; result: Result | null }>("/accuracy");
+export const getCandidates = (id: string) => call<Candidate[]>(`/games/${id}/candidates`);
 export const getTraining = () => call<{ games: Game[]; needed: number }>("/training");
 export const finishLabels = (id: string) => call<Game>(`/games/${id}/labeled`, { method: "POST" });
 export const deleteLabel = (id: number) => call<void>(`/labels/${id}`, { method: "DELETE" });

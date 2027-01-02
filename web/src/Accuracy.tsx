@@ -49,8 +49,9 @@ export function Accuracy() {
         <Report result={result} />
       ) : (
         <p className="lead">
-          Watch a video, mark the plays you see, then compare them with what the app found. The
-          app's answers stay hidden until you finish, so they can't sway you.
+          For each video, answer yes or no to the plays suggested for it, add any that are
+          missing, then compare with what the app found. The suggestions are the app's and AI
+          reviewers' mixed together, and you aren't told which is which.
         </p>
       )}
       {next && (

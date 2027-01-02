@@ -353,3 +353,33 @@ def test_a_label_stays_inside_the_video(client):
     assert client.post(url, json=label).json()[0]["end"] == 5  # cut off at the last frame
     assert "after the video ends" in client.post(url, json=label | {"start": 6}).json()["detail"]
     assert client.post(url, json=label | {"start": 3, "end": 2}).status_code == 400
+
+
+def test_candidates_mix_the_app_and_the_ai_without_saying_which(client, tmp_path, monkeypatch):
+    play = {"play": "handoff", "team": 0, "start": 9.0, "end": 12.0, "confidence": 0.9, "diagram": []}
+    wrong = play | {"play": "isolation", "start": 20.0, "end": 24.0}
+    client.store.add("t", "AAA at BBB", "source.mp4", 30, test=True)
+    assert client.get("/api/games/t/candidates").status_code == 409  # not analyzed yet
+    client.store.finish("t", [play, wrong], [worker.Path("0.mp4"), worker.Path("1.mp4")])
+    labels = tmp_path / "ai.json"
+    labels.write_text(
+        '{"first": {"AAA at BBB": [{"play": "handoff", "team": 0, "moment": 10.0, "unsure": false},'
+        ' {"play": "pick_and_roll", "team": 1, "moment": 29.0, "unsure": true}]}}'
+    )
+    monkeypatch.setattr("tactics.api.main.AI_LABELS", labels)
+    found = client.get("/api/games/t/candidates").json()
+    # the handoff both saw is asked once; the app's isolation and the AI's pick and roll once each
+    assert [(c["play"], c["team"]) for c in found] == [("handoff", 0), ("isolation", 0), ("pick_and_roll", 1)]
+    assert all(set(c) == {"play", "team", "start", "end"} for c in found) and found[-1]["end"] == 30
+
+    # yes to the handoff, no to the isolation, yes to the pick and roll the app missed
+    for c in (found[0], found[2]):
+        assert client.post("/api/games/t/labels", json=c).status_code == 201
+    verdicts = {r["play"]: r["verdict"] for r in client.post("/api/games/t/labeled").json()["review"]}
+    assert verdicts == {"handoff": "found", "isolation": "false", "pick_and_roll": "missed"}
+    assert client.get("/api/games/t/candidates").status_code == 409  # finished
+
+    monkeypatch.setattr("tactics.api.main.AI_LABELS", tmp_path / "missing.json")
+    client.store.add("u", "Mine", "source.mp4", 30, test=True)
+    client.store.finish("u", [play], [worker.Path("0.mp4")])
+    assert [c["play"] for c in client.get("/api/games/u/candidates").json()] == ["handoff"]

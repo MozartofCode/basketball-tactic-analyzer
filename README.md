@@ -149,10 +149,19 @@ where it is visible. One test game is a small sample.
 
 The Accuracy page compares the app with a person watching the same videos:
 
-1. Mark every play you see, with the keyboard or the mouse. The app's answers stay hidden.
-2. Finish the video. Its labels can no longer be changed, and the app's plays appear next to yours.
-3. The page adds up all finished videos: how many real plays were found, how many reported plays
+1. For each video, answer yes, no or not sure to the plays suggested for it. Each one repeats in a
+   loop, and you can correct the kind of play or the team before saying yes. The suggestions are
+   the app's plays and the AI reviewers' (`docs/ai_labels.json`) mixed in the order they happen,
+   and a play both saw is asked once, so nothing says where a suggestion came from.
+2. Watch the video through once and mark any play nobody suggested.
+3. Finish the video. Its labels can no longer be changed, and the app's plays appear next to yours.
+4. The page adds up all finished videos: how many real plays were found, how many reported plays
    were right, whether the team was right, and an F1 score for each play.
+
+Confirming suggestions is quicker than marking everything, and weaker: a suggestion can sway the
+answer, and a play that neither the app nor the AI reviewers saw is only counted if the person
+adds it, so "plays found" can look a little better than it is. Each video still offers "Mark the
+plays yourself instead", with no suggestions and the app's answers hidden.
 
 A reported play counts as right when the kind of play matches and the times overlap by at least
 half, the same rule as in the tests below. Plays you mark as "not sure" count neither way. With

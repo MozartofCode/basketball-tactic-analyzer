@@ -3,6 +3,7 @@
 import asyncio
 import contextlib
 import html
+import json
 import multiprocessing
 import re
 import shutil
@@ -20,7 +21,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from tactics.api import ask, worker
 from tactics.api.db import Store
 from tactics.perception.pipeline import VideoError, video_info
-from tactics.plays.accuracy import MIN_GAMES, review, summary
+from tactics.plays.accuracy import MIN_GAMES, review, rows, summary
 from tactics.plays.defense import read as read_defense
 from tactics.plays.rules import PLAYS
 
@@ -28,6 +29,7 @@ TYPES = {".mp4", ".mov", ".m4v", ".mkv", ".webm"}
 MAX_BYTES, MAX_MINUTES = 3 * 1024**3, 15
 KEEP_HOURS = 24  # uploads are deleted after this; the privacy page promises it
 WEB = Path(__file__).parents[3] / "web" / "dist"
+AI_LABELS = Path(__file__).parents[3] / "docs" / "ai_labels.json"  # plays AI reviewers marked
 
 
 class Changes(BaseModel):
@@ -201,6 +203,29 @@ def create_app(home: Path = Path("data/games"), start_worker: bool = True) -> Fa
             raise HTTPException(409, "This video isn't ready to be scored.")
         store.update(game, labeled=1)
         return find(game)
+
+    @app.get("/api/games/{game}/candidates")
+    def candidates(game: str):
+        """Plays for a person to confirm with a yes or a no, in the order they happen.
+
+        The app's plays and the AI reviewers' are mixed, and a play both of them saw is listed
+        once, so nothing says where a suggestion came from.
+        """
+        found = store.game(game)
+        if found is None:
+            raise HTTPException(404, "This video no longer exists.")
+        if not found["test"] or found["labeled"] or found["status"] != "done":
+            raise HTTPException(409, "This video isn't waiting to be checked.")
+        try:
+            suggested = json.loads(AI_LABELS.read_text())["first"].get(found["name"], [])
+        except (OSError, ValueError, KeyError):
+            suggested = []  # a video of your own: only the app has suggestions
+        mixed = review(found["plays"], [r | {"unsure": False} for r in rows(suggested)])
+        return [
+            {"play": r["play"], "team": r["team"], "start": round(max(0.0, r["start"]), 2),
+             "end": round(min(r["end"], found["seconds"]), 2)}
+            for r in mixed if r["start"] < found["seconds"]
+        ]  # fmt: skip
 
     @app.get("/api/training")
     def training():
