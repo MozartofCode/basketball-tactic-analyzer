@@ -24,7 +24,10 @@ of the plays it reported were right (19 of 27). The answers it was compared with
 5. Open the coach report from that summary: play mix, where plays start, a guess at how each
    pick and roll was defended, your own outcomes and notes, and a film session to print or
    download.
-6. Optional: `uv run python scripts/add_example_videos.py` adds five example clips for every NBA
+6. Watching a game in another browser tab? Open Live, share that tab, and plays appear under a
+   minute after they happen. The tab is recorded in 30-second pieces that overlap, and each piece
+   is analyzed like an upload. Streams that block screen sharing arrive black and can't be followed.
+7. Optional: `uv run python scripts/add_example_videos.py` adds five example clips for every NBA
    team (from the BARD dataset, CC BY 4.0). Browse them under Teams.
 
 The trained models are not in this repository, so [train them](#train-the-models) before the first

@@ -65,8 +65,9 @@ button { cursor: pointer; }
   .topbar nav { display: flex; justify-content: space-between; gap: 0.4rem; }
   .topbar .brand { padding-right: 0; }
   .topbar .brand b, .topbar .primary span span { display: none; }
-  .topbar li a { padding-inline: 0.8rem; }
-  .topbar .primary { padding-inline: 0.9rem; }
+  .topbar li a { padding-inline: 0.5rem; font-size: 0.9375rem; }
+  .topbar li:first-child, .topbar .live-link i { display: none; } /* the logo already leads home */
+  .topbar .primary { padding-inline: 0.75rem; }
 }
 
 .home, .narrow { max-width: 60rem; margin: 0 auto; padding: clamp(1.5rem, 5vw, 4rem) clamp(1rem, 3vw, 2rem) 4rem; }

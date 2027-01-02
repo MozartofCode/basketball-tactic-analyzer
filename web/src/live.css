@@ -1,0 +1,31 @@
+/* Live analysis: the link in the top bar, the page before sharing starts, and the page while it runs */
+.topbar .live-link { display: flex; align-items: center; gap: 0.4rem; }
+.live-link i, .pill i { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: #c93030; }
+
+.live-intro .primary { position: relative; overflow: hidden; display: inline-flex; align-items: center; gap: 0.6rem; padding: 0.95rem 1.6rem; font-size: 1.1875rem; }
+.live-intro .error { max-width: 38rem; }
+.live-intro .steps { margin-top: 3.5rem; }
+.live-intro .steps h3 { font-size: 1.75rem; }
+.fine { max-width: 38rem; margin-top: 2rem; color: var(--faint); }
+
+.live { padding-top: 1.5rem; }
+.live-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; min-height: 2.9rem; margin-bottom: 0.75rem; }
+.pill { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.2rem 0.7rem; border-radius: 999px; background: var(--line); font-size: 0.875rem; font-weight: 750; letter-spacing: 0.05em; text-transform: uppercase; }
+.pill i { background: currentColor; }
+.pill.on { background: #c93030; color: #fff; }
+.live-bar .time { font-weight: 700; font-variant-numeric: tabular-nums; }
+.live-bar .status { flex: 1; min-width: 12rem; color: var(--faint); }
+.live-bar button { padding-block: 0.4rem; }
+.live-bar button.second { padding-block: calc(0.4rem - 2px); }
+.screen-off { display: grid; place-items: center; aspect-ratio: 16 / 9; padding: 1rem; background: var(--sheet); border: 2px dashed var(--line); border-radius: 4px; color: var(--faint); text-align: center; }
+.live .now p { max-width: 34rem; margin-top: 0.4rem; }
+.live .group .fine { margin-top: 0; }
+.feed.feed { grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr)); }
+.feed .clip { display: grid; gap: 0.1rem; padding-bottom: 0.45rem; text-align: left; }
+.feed .clip b { font: 800 1.25rem/1.05 var(--title); }
+.feed .clip span { color: var(--faint); }
+@media (prefers-reduced-motion: no-preference) {
+  .pill.on i, .live-link i { animation: beat 1.6s ease-in-out infinite; }
+  .feed li { animation: rise 0.4s ease-out both; }
+}
+@keyframes beat { 50% { opacity: 0.25; } }

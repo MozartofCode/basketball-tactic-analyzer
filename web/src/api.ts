@@ -158,6 +158,14 @@ export function uploadVideo(file: File, test: boolean, onProgress: (share: numbe
   return { done, cancel: () => request.abort() };
 }
 
+/** A recording of a shared tab, sent while the game is still on. */
+export const uploadLive = (recording: Blob, name: string) =>
+  call<Game>(`/games?name=${encodeURIComponent(name)}&live=true`, {
+    method: "POST",
+    headers: { "Content-Type": "application/octet-stream" },
+    body: recording,
+  });
+
 export const clock = (seconds: number) => {
   const whole = Math.floor(seconds);
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;

@@ -91,7 +91,7 @@ def create_app(home: Path = Path("data/games"), start_worker: bool = True) -> Fa
         return store.examples()
 
     @app.post("/api/games", status_code=201)
-    async def upload(request: Request, name: str, test: bool = False):
+    async def upload(request: Request, name: str, test: bool = False, live: bool = False):
         # Other websites cannot send this content type here without the browser asking first.
         if request.headers.get("content-type") != "application/octet-stream":
             raise HTTPException(415, "Send the video as application/octet-stream.")
@@ -101,7 +101,7 @@ def create_app(home: Path = Path("data/games"), start_worker: bool = True) -> Fa
         game = store.new_id()
         folder = store.folder(game)
         folder.mkdir()
-        source = folder / f"source{suffix}"
+        source = folder / f"{'recording' if live else 'source'}{suffix}"
         try:
             size = 0
             with source.open("wb") as file:
@@ -110,6 +110,8 @@ def create_app(home: Path = Path("data/games"), start_worker: bool = True) -> Fa
                     if size > MAX_BYTES:
                         raise HTTPException(413, "This file is over 3 GB. Trim it and try again.")
                     await run_in_threadpool(file.write, chunk)
+            if live:
+                source = await run_in_threadpool(steady, source)
             try:
                 fps, frames = await run_in_threadpool(video_info, source)
             except VideoError:
@@ -276,6 +278,20 @@ def create_app(home: Path = Path("data/games"), start_worker: bool = True) -> Fa
     if WEB.exists():
         app.mount("/", StaticFiles(directory=WEB, html=True))
     return app
+
+
+def steady(recording: Path) -> Path:
+    """A browser's recording of a tab has uneven frame timing and no length, so rewrite it as MP4."""
+    source = recording.with_name("source.mp4")
+    command = ["ffmpeg", "-y", "-loglevel", "error", "-i", str(recording), "-an"]
+    command += ["-vf", "fps=30,scale=-2:'min(1080,trunc(ih/2)*2)'", "-c:v", "libx264"]
+    command += ["-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", str(source)]
+    try:
+        subprocess.run(command, check=True, timeout=120)
+    except (OSError, subprocess.SubprocessError):
+        raise HTTPException(400, "The recording of the tab couldn't be read.") from None
+    recording.unlink()
+    return source
 
 
 def remove_old_uploads(store: Store, now: float | None = None) -> None:

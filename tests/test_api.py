@@ -238,3 +238,20 @@ def test_uploads_are_deleted_after_a_day_but_examples_stay(client):
     assert [g["name"] for g in client.store.games()] == ["shown"]
     assert not client.store.folder("mine").exists()
     assert client.store.folder("shown").exists()
+
+
+def test_live_recording_becomes_a_steady_video(client, video, tmp_path):  # noqa: F811
+    sent = client.post(
+        "/api/games", params={"name": "Live 0:20.webm", "live": True},
+        content=video.read_bytes(), headers=BINARY,
+    )  # fmt: skip
+    game = sent.json()
+    assert (sent.status_code, game["name"], game["seconds"]) == (201, "Live 0:20", 5)
+    assert [p.name for p in client.store.folder(game["id"]).iterdir()] == ["source.mp4"]
+
+    before = sorted(p.name for p in tmp_path.iterdir())
+    broken = client.post(
+        "/api/games", params={"name": "Live 0:40.webm", "live": True}, content=b"x", headers=BINARY
+    )
+    assert "couldn't be read" in broken.json()["detail"]
+    assert sorted(p.name for p in tmp_path.iterdir()) == before
