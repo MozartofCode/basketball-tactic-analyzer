@@ -289,6 +289,12 @@ def test_ask_and_defense(client):
     assert players["plays"] == [] and "not single players" in players["answer"]
     assert ask("which team has the best isolations")["table"] == [{"label": "Magic", "count": 1}]
 
+    client.store.add("h", "Mine", "source.mp4", 40)  # an upload whose owner typed the name in small letters
+    client.store.finish("h", [play], [worker.Path("0.mp4")])
+    client.store.update("h", team_b="magic ")
+    assert ask("Which team runs the most isolations?")["table"] == [{"label": "Magic", "count": 2}]
+    client.store.delete("h")
+
     client.store.update("g", team_a="76ers", name="76ers at Magic")  # a name that is not Title Case
     assert ask("76ers vs Magic isolations")["answer"] == "Isolations: Magic 1, 76ers 0."
     assert ask("isolations against the 76ers")["understood"] == ["Play: isolation", "Defense: 76ers"]

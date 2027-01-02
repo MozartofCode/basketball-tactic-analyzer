@@ -25,6 +25,10 @@ export function LabelPage({ id }: { id: string }) {
   useEffect(() => {
     getGame(id).then(setGame, (e: Error) => setError(e.message));
   }, [id]);
+  useEffect(() => {
+    document.title = game ? `Label ${game.name} | Hoop Lens` : "Hoop Lens";
+    return () => void (document.title = "Hoop Lens");
+  }, [game?.name]);
   if (!game) return <main className="narrow">{error && <p className="error" role="alert">{error}</p>}</main>;
   if (game.train) return <Labeling game={game} onChange={setGame} />;
   if (!game.test || game.status !== "done") {

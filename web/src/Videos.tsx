@@ -65,6 +65,8 @@ function Mine() {
       <h2>Your Videos</h2>
       <p className="note">
         Kept for 24 hours. Name the two teams so Ask the Game and Coverages can count their plays.
+        This list lives in this browser only: to open a video somewhere else, or in a private
+        window, copy its link.
       </p>
       {error && <p className="error" role="alert">{error}</p>}
       <ul className="games">

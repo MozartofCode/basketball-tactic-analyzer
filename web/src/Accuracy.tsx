@@ -21,6 +21,10 @@ export function Accuracy() {
   const busy = data?.games.some((g) => g.status === "queued" || g.status === "running");
   useEffect(() => void refresh(), [refresh]);
   useEffect(() => {
+    document.title = "Accuracy | Hoop Lens";
+    return () => void (document.title = "Hoop Lens");
+  }, []);
+  useEffect(() => {
     if (!busy) return;
     const timer = setInterval(refresh, 2000);
     return () => clearInterval(timer);

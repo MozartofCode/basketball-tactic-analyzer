@@ -91,8 +91,15 @@ export function Terms() {
       <ul>
         <li>Only add videos you have the right to use. You are responsible for what you add.</li>
         <li>Don't add anything unlawful, or anything that shows people who would not expect to be filmed.</li>
-        <li>You keep every right you have in your videos. The app only analyzes them and shows you the result.</li>
-        <li>Videos are deleted after 24 hours, so keep your own copy.</li>
+        <li>
+          You keep every right you have in your videos. The app only analyzes them and shows the
+          result: on the video's own page, and as plays counted and linked in Ask the Game and
+          Coverages, where other people using this copy of the app can see them.
+        </li>
+        <li>
+          Videos are deleted after 24 hours, so keep your own copy. Videos added on the Accuracy
+          page to test the app stay until they are deleted there.
+        </li>
       </ul>
       <h2>Fair Use of the Service</h2>
       <p>
@@ -113,8 +120,8 @@ export function Terms() {
       <h2>No Warranty</h2>
       <p>
         The app is provided as it is, without warranty of any kind. To the extent the law allows, its
-        authors are not liable for any loss or damage from using it. The software's license, linked
-        below, says the same in full.
+        authors are not liable for any loss or damage from using it. The software's{" "}
+        <a href="https://www.gnu.org/licenses/agpl-3.0.html">license</a> says the same in full.
       </p>
       <h2>Source Code</h2>
       <p>
@@ -158,18 +165,20 @@ export function Credits() {
         </li>
         <li>
           <a href="https://github.com/sealneaward/nba-movement-data">2015-16 NBA movement logs</a>,
-          used to train the play model. Not redistributed here.
+          used to train the play model. The rights to the underlying NBA data are unclear, so it
+          is used for non-commercial research only and is not redistributed here.
         </li>
       </ul>
       <h2>Software</h2>
       <p>
-        Ultralytics YOLO (AGPL-3.0), RF-DETR, Supervision, PyTorch, OpenCV, PySceneDetect,
-        scikit-learn, FastAPI, React and Vite. The typeface is Sofia Sans (SIL Open Font License).
+        Ultralytics YOLO (AGPL-3.0), RF-DETR, Roboflow Trackers, Supervision, PyTorch, OpenCV,
+        FFmpeg, PySceneDetect, scikit-learn, NumPy, SciPy, FastAPI, Uvicorn, React and Vite. The
+        typeface is Sofia Sans (SIL Open Font License).
       </p>
       <h2>Names and Logos</h2>
       <p>
         Not affiliated with or endorsed by the NBA or any team. Team names and logos belong to their
-        owners and are loaded from the NBA's own logo server.
+        owners. Logos are loaded from the NBA's own logo server and are not stored in this project.
       </p>
     </Page>
   );

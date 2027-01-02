@@ -45,7 +45,7 @@ function App() {
 function Page({ id }: { id: string }) {
   if (!id) return <Landing />;
   if (id === "analyze") return <Analyze />;
-  if (id === "teams" || id.startsWith("teams/")) return <Teams code={id.slice("teams/".length)} />;
+  if (id === "teams" || id.startsWith("teams/")) return <Teams code={id.slice("teams/".length).toLowerCase()} />;
   if (id === "ask" || id.startsWith("ask/")) return <Ask id={id.slice("ask/".length)} />;
   if (id === "defense") return <Defense team="" />; // the page's old address
   if (id === "coverages" || id.startsWith("coverages/")) return <Defense team={id.slice("coverages/".length)} />;

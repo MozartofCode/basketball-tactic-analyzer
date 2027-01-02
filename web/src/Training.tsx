@@ -7,6 +7,8 @@ export function Training() {
   const [error, setError] = useState("");
   useEffect(() => {
     getTraining().then(setData, (e: Error) => setError(e.message));
+    document.title = "Training | Hoop Lens";
+    return () => void (document.title = "Hoop Lens");
   }, []);
   if (!data) return <main className="home">{error && <p className="error" role="alert">{error}</p>}</main>;
   const { games, needed } = data;

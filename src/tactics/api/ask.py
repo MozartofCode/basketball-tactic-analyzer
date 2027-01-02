@@ -78,12 +78,16 @@ NUMBERS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "ten"
 
 def library(rows: list[dict]) -> list[dict]:
     """Store rows with the teams named and the defense read, ready to filter and to send."""
+    # One spelling for each team, however a video's owner typed it: the league's for an NBA team,
+    # otherwise the first one seen. "celtics" and "Celtics" are then counted together.
+    spelled = {name.lower(): name for _, name in TEAMS.values()}
     plays = []
     for row in rows:
         codes = ["", ""]
         if row["team0"]:
             codes = [row["team0"], row["home"] if row["team0"] == row["away"] else row["away"]]
-        names, team = [row["team_a"], row["team_b"]], row["team"]
+        names = [spelled.setdefault(n.strip().lower(), n.strip()) for n in (row["team_a"], row["team_b"])]
+        team = row["team"]
         kept = ("id", "game", "game_name", "play", "team", "start", "end", "confidence", "diagram")
         plays.append(
             {k: row[k] for k in kept}
